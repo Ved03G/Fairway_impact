@@ -1,27 +1,24 @@
 @import "tailwindcss";
 
-@theme {
-  --color-surface: #f9f9fc;
-  --color-surface-container-low: #f3f3f6;
-  --color-surface-container-lowest: #ffffff;
-  --color-surface-container-high: #e8e8ea;
-  --color-primary: #003ec7;
-  --color-primary-container: #0052ff;
-  --color-primary-fixed: #dde1ff;
-  --color-primary-fixed-dim: #b7c4ff;
-  --color-tertiary: #8c2f00;
-  --color-on-surface: #1a1c1e;
-  --color-on-surface-variant: #434656;
-  --color-on-primary: #ffffff;
-  --color-outline-variant: #c3c5d9;
-}
-
 :root {
   --paper: #f9f9fc;
   --ink: #1a1c1e;
   --gold: #8c2f00;
   --ocean: #003ec7;
   --sage: #0052ff;
+  --surface: #f9f9fc;
+  --surface-container-low: #f3f3f6;
+  --surface-container-lowest: #ffffff;
+  --surface-container-high: #e8e8ea;
+  --primary: #003ec7;
+  --primary-container: #0052ff;
+  --primary-fixed: #dde1ff;
+  --primary-fixed-dim: #b7c4ff;
+  --tertiary: #8c2f00;
+  --on-surface: #1a1c1e;
+  --on-surface-variant: #434656;
+  --on-primary: #ffffff;
+  --outline-variant: #c3c5d9;
 }
 
 * {
@@ -34,6 +31,10 @@ body {
   color: var(--ink);
   background: var(--paper);
   min-height: 100vh;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 .font-headline {
@@ -68,4 +69,64 @@ body {
   direction: ltr;
   -webkit-font-smoothing: antialiased;
   font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+}
+
+.bg-surface {
+  background-color: var(--surface);
+}
+
+.bg-surface-container-low {
+  background-color: var(--surface-container-low);
+}
+
+.bg-surface-container-lowest {
+  background-color: var(--surface-container-lowest);
+}
+
+.bg-surface-container-high {
+  background-color: var(--surface-container-high);
+}
+
+.bg-on-surface {
+  background-color: var(--on-surface);
+}
+
+.bg-primary {
+  background-color: var(--primary);
+}
+
+.bg-primary-fixed {
+  background-color: var(--primary-fixed);
+}
+
+.text-on-surface {
+  color: var(--on-surface);
+}
+
+.text-on-surface-variant {
+  color: var(--on-surface-variant);
+}
+
+.text-primary {
+  color: var(--primary);
+}
+
+.text-primary-fixed-dim {
+  color: var(--primary-fixed-dim);
+}
+
+.text-primary-container {
+  color: var(--primary-container);
+}
+
+.text-on-primary {
+  color: var(--on-primary);
+}
+
+.text-tertiary {
+  color: var(--tertiary);
+}
+
+.border-primary {
+  border-color: var(--primary);
 }

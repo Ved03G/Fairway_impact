@@ -9,6 +9,7 @@ export default function HomePage() {
   const [loadingPlan, setLoadingPlan] = useState("");
   const [error, setError] = useState("");
   const [charities, setCharities] = useState([]);
+  const [selectedPrizeTier, setSelectedPrizeTier] = useState(4);
 
   useEffect(() => {
     apiGet("/api/charities")
@@ -92,7 +93,7 @@ export default function HomePage() {
               alt="Diverse friends smiling in warm daylight"
               src="https://lh3.googleusercontent.com/aida-public/AB6AXuDdPMsPn-fxroKlrf-IX3MTBfJiklMzikkm74qLdjhQD8NXYNNsVUIMP671baDb4dnXhHtI1VxWxxNL7Fc8TMTVm2teWDVYRoL3eeUvxZSoA8memKfeaIUgXJ731g5Phd4cMmVz_w1BljR_wCtev-dc4lLu75z7of4iI7a9V5D_0F2Ov9TYsDPTFKOUXyeC0N_mvArDWj6dcw7XsgcwlP5IrtOlWNYQ3Og3RKR31tD6YLJbN42fCtN_4CEN2EhGmalKulKHT3pskyc"
             />
-            <div className="absolute inset-0 bg-linear-to-r from-surface via-[rgba(249,249,252,0.6)] to-transparent" />
+            <div className="absolute inset-0 bg-linear-to-r from-(--surface) via-[rgba(249,249,252,0.6)] to-transparent" />
           </div>
 
           <div className="max-w-4xl space-y-10">
@@ -115,13 +116,13 @@ export default function HomePage() {
             <div className="flex flex-col gap-4 pt-4 sm:flex-row">
               <a
                 href="#subscriptions"
-                className="gradient-primary rounded-full px-10 py-5 text-center font-headline text-lg font-bold text-on-primary shadow-lg shadow-primary/20 transition-all hover:scale-105 active:scale-95"
+                className="gradient-primary rounded-full px-10 py-5 text-center font-headline text-lg font-bold text-on-primary shadow-lg shadow-[rgba(0,62,199,0.2)] transition-all hover:scale-105 active:scale-95"
               >
                 Start Impacting
               </a>
               <a
                 href="#impact"
-                className="rounded-full border border-outline-variant/30 bg-[rgba(249,249,252,0.5)] px-10 py-5 text-center font-headline text-lg font-bold backdrop-blur-sm transition-colors hover:bg-surface-container-low"
+                className="rounded-full border border-[rgba(195,197,217,0.3)] bg-[rgba(249,249,252,0.5)] px-10 py-5 text-center font-headline text-lg font-bold backdrop-blur-sm transition-colors hover:bg-(--surface-container-low)"
               >
                 Learn More
               </a>
@@ -168,15 +169,15 @@ export default function HomePage() {
               ].map((item, idx) => (
                 <div
                   key={item.step}
-                  className={`flex flex-col justify-between rounded-xl bg-surface-container-lowest p-10 ${
+                  className={`flex flex-col justify-between rounded-xl bg-surface-container-lowest p-10 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-black/10 ${
                     idx % 2 === 1 ? "md:translate-y-8" : ""
                   }`}
                 >
-                  <div className="mb-12 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+                  <div className="mb-12 flex h-16 w-16 items-center justify-center rounded-full bg-[rgba(0,62,199,0.1)]">
                     <span className="material-symbols-outlined text-3xl text-primary">{item.icon}</span>
                   </div>
                   <div className="space-y-4">
-                    <span className="font-headline text-4xl font-black text-primary/20">{item.step}</span>
+                    <span className="font-headline text-4xl font-black text-[rgba(0,62,199,0.2)]">{item.step}</span>
                     <h3 className="font-headline text-2xl font-bold">{item.title}</h3>
                     <p className="leading-relaxed text-on-surface-variant">{item.text}</p>
                   </div>
@@ -243,49 +244,80 @@ export default function HomePage() {
             </div>
 
             <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-              <div className="rounded-xl bg-surface-container-lowest p-1 transition-transform hover:-translate-y-2">
-                <div className="space-y-6 p-10">
-                  <div className="flex items-start justify-between">
-                    <span className="rounded-full bg-surface-container-high px-4 py-1 text-xs font-bold uppercase tracking-wider">Level 01</span>
-                    <span className="material-symbols-outlined text-primary-fixed-dim">stars</span>
-                  </div>
-                  <h3 className="font-headline text-3xl font-black">3-Number Match</h3>
-                  <p className="text-on-surface-variant">High-probability tier with consistent value returns.</p>
-                  <div className="pt-4">
-                    <span className="font-headline font-bold text-primary">Automatic Entry</span>
-                  </div>
-                </div>
-              </div>
+              {[
+                {
+                  tier: 3,
+                  level: "Level 01",
+                  icon: "stars",
+                  title: "3-Number Match",
+                  text: "High-probability tier with consistent value returns.",
+                  footer: "Automatic Entry",
+                },
+                {
+                  tier: 4,
+                  level: "Level 02",
+                  icon: "award_star",
+                  title: "4-Number Match",
+                  text: "Premium rewards with stronger payouts and impact multiplier.",
+                  footer: "Impact Multiplier Applied",
+                },
+                {
+                  tier: 5,
+                  level: "Level 03",
+                  icon: "diamond",
+                  title: "5-Number Match",
+                  text: "Life-changing tier with rollover-backed top prizes.",
+                  footer: "The Ultimate Reward",
+                },
+              ].map((card) => {
+                const active = selectedPrizeTier === card.tier;
 
-              <div className="gradient-primary rounded-xl p-1 shadow-2xl shadow-primary/20 transition-transform hover:-translate-y-2">
-                <div className="h-full rounded-[0.625rem] bg-surface-container-lowest p-10">
-                  <div className="space-y-6">
-                    <div className="flex items-start justify-between">
-                      <span className="rounded-full bg-primary-fixed px-4 py-1 text-xs font-bold uppercase tracking-wider text-primary">Level 02</span>
-                      <span className="material-symbols-outlined text-primary">award_star</span>
+                return (
+                  <button
+                    key={card.tier}
+                    type="button"
+                    onClick={() => setSelectedPrizeTier(card.tier)}
+                    className={`rounded-xl p-1 text-left transition-all duration-300 hover:-translate-y-2 ${
+                      active
+                        ? "gradient-primary shadow-2xl shadow-[rgba(0,62,199,0.2)]"
+                        : "bg-surface-container-lowest"
+                    }`}
+                    aria-pressed={active}
+                  >
+                    <div className={`h-full rounded-[0.625rem] p-10 ${active ? "bg-surface-container-lowest" : ""}`}>
+                      <div className="space-y-6">
+                        <div className="flex items-start justify-between">
+                          <span
+                            className={`rounded-full px-4 py-1 text-xs font-bold uppercase tracking-wider ${
+                              active
+                                ? "bg-primary-fixed text-primary"
+                                : "bg-surface-container-high"
+                            }`}
+                          >
+                            {card.level}
+                          </span>
+                          <span
+                            className={`material-symbols-outlined ${
+                              active
+                                ? "text-primary"
+                                : card.tier === 5
+                                  ? "text-tertiary"
+                                  : "text-primary-fixed-dim"
+                            }`}
+                          >
+                            {card.icon}
+                          </span>
+                        </div>
+                        <h3 className="font-headline text-3xl font-black">{card.title}</h3>
+                        <p className="text-on-surface-variant">{card.text}</p>
+                        <div className="pt-4">
+                          <span className="font-headline font-bold text-primary">{card.footer}</span>
+                        </div>
+                      </div>
                     </div>
-                    <h3 className="font-headline text-3xl font-black">4-Number Match</h3>
-                    <p className="text-on-surface-variant">Premium rewards with stronger payouts and impact multiplier.</p>
-                    <div className="pt-4">
-                      <span className="font-headline font-bold text-primary">Impact Multiplier Applied</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-surface-container-lowest p-1 transition-transform hover:-translate-y-2">
-                <div className="space-y-6 p-10">
-                  <div className="flex items-start justify-between">
-                    <span className="rounded-full bg-surface-container-high px-4 py-1 text-xs font-bold uppercase tracking-wider">Level 03</span>
-                    <span className="material-symbols-outlined text-tertiary">diamond</span>
-                  </div>
-                  <h3 className="font-headline text-3xl font-black">5-Number Match</h3>
-                  <p className="text-on-surface-variant">Life-changing tier with rollover-backed top prizes.</p>
-                  <div className="pt-4">
-                    <span className="font-headline font-bold text-primary">The Ultimate Reward</span>
-                  </div>
-                </div>
-              </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -300,7 +332,7 @@ export default function HomePage() {
             </div>
 
             <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-              <div className="space-y-8 rounded-xl bg-surface-container-low p-10">
+              <div className="space-y-8 rounded-xl bg-surface-container-low p-10 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-black/10">
                 <div className="space-y-2">
                   <h3 className="font-headline text-2xl font-bold">Monthly Impact</h3>
                   <div className="flex items-baseline gap-1">
@@ -332,7 +364,7 @@ export default function HomePage() {
                 </button>
               </div>
 
-              <div className="relative space-y-8 overflow-hidden rounded-xl bg-on-surface p-10">
+              <div className="relative space-y-8 overflow-hidden rounded-xl bg-on-surface p-10 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-[rgba(0,62,199,0.24)]">
                 <div className="absolute right-6 top-6 rounded-full bg-primary px-3 py-1 text-[10px] font-black uppercase tracking-tight text-on-primary">
                   Save $60
                 </div>
@@ -361,7 +393,7 @@ export default function HomePage() {
                   type="button"
                   onClick={() => subscribe("yearly")}
                   disabled={Boolean(loadingPlan)}
-                  className="gradient-primary w-full rounded-full py-4 font-headline font-bold text-on-primary shadow-xl shadow-primary/20 transition-all hover:scale-[1.02] disabled:opacity-60"
+                  className="gradient-primary w-full rounded-full py-4 font-headline font-bold text-on-primary shadow-xl shadow-[rgba(0,62,199,0.2)] transition-all hover:scale-[1.02] disabled:opacity-60"
                 >
                   {loadingPlan === "yearly" ? "Loading..." : "Select Plan"}
                 </button>
@@ -374,8 +406,8 @@ export default function HomePage() {
           <div className="mx-auto max-w-400">
             <h2 className="mb-20 text-center font-headline text-5xl font-black">Voice of the Movement</h2>
             <div className="flex flex-col gap-8 md:flex-row">
-              <div className="relative flex-1 space-y-8 rounded-xl bg-surface-container-lowest p-12">
-                <span className="material-symbols-outlined absolute right-8 top-8 text-6xl text-primary/10">format_quote</span>
+              <div className="relative flex-1 space-y-8 rounded-xl bg-surface-container-lowest p-12 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-black/10">
+                <span className="material-symbols-outlined absolute right-8 top-8 text-6xl text-[rgba(0,62,199,0.1)]">format_quote</span>
                 <p className="text-2xl font-medium leading-relaxed italic text-on-surface">
                   Finally, a platform that aligns the game with a purpose that matters.
                 </p>
@@ -394,8 +426,8 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="relative flex-1 space-y-8 rounded-xl bg-surface-container-lowest p-12">
-                <span className="material-symbols-outlined absolute right-8 top-8 text-6xl text-primary/10">format_quote</span>
+              <div className="relative flex-1 space-y-8 rounded-xl bg-surface-container-lowest p-12 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-black/10">
+                <span className="material-symbols-outlined absolute right-8 top-8 text-6xl text-[rgba(0,62,199,0.1)]">format_quote</span>
                 <p className="text-2xl font-medium leading-relaxed italic text-on-surface">
                   The transparency is unmatched. This is a partnership between players and charities doing real work.
                 </p>
@@ -428,14 +460,14 @@ export default function HomePage() {
             <div className="pt-8">
               <a
                 href="#subscriptions"
-                className="gradient-primary rounded-full px-16 py-6 font-headline text-2xl font-black text-on-primary shadow-2xl shadow-primary/30 transition-all hover:scale-105 active:scale-95"
+                className="gradient-primary rounded-full px-16 py-6 font-headline text-2xl font-black text-on-primary shadow-2xl shadow-[rgba(0,62,199,0.3)] transition-all hover:scale-105 active:scale-95"
               >
                 Start Impacting
               </a>
             </div>
           </div>
-          <div className="absolute -left-40 -top-40 h-96 w-96 rounded-full bg-primary/5 blur-3xl" />
-          <div className="absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-tertiary/5 blur-3xl" />
+          <div className="absolute -left-40 -top-40 h-96 w-96 rounded-full bg-[rgba(0,62,199,0.05)] blur-3xl" />
+          <div className="absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-[rgba(140,47,0,0.05)] blur-3xl" />
         </section>
       </main>
 
@@ -443,21 +475,21 @@ export default function HomePage() {
         <div className="mx-auto flex w-full max-w-400 flex-col items-center gap-8 px-6 md:px-8">
           <div className="font-headline text-xl font-bold text-on-surface">Editorial Impact</div>
           <nav className="flex flex-wrap justify-center gap-8">
-            <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant/60 transition-colors hover:text-on-surface" href="#">
+            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">
               Privacy Policy
             </a>
-            <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant/60 transition-colors hover:text-on-surface" href="#impact">
+            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#impact">
               Impact Report
             </a>
-            <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant/60 transition-colors hover:text-on-surface" href="#">
+            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">
               Terms of Service
             </a>
-            <Link className="font-label text-xs uppercase tracking-wide text-on-surface-variant/60 transition-colors hover:text-on-surface" to="/charities">
+            <Link className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" to="/charities">
               Contact
             </Link>
           </nav>
-          <div className="mt-10 w-full border-t border-outline-variant/10 pt-10 text-center">
-            <p className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant/40">
+          <div className="mt-10 w-full border-t border-[rgba(195,197,217,0.1)] pt-10 text-center">
+            <p className="font-label text-[10px] uppercase tracking-widest text-[rgba(67,70,86,0.4)]">
               © 2026 Editorial Impact. The Philanthropic Curator.
             </p>
           </div>
