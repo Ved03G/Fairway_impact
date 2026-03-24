@@ -1,0 +1,22 @@
+# Supabase Setup
+
+## Execution Order
+1. Open your Supabase project SQL Editor.
+2. Run `supabase/sql/schema.sql`.
+3. Run `supabase/sql/seed.sql`.
+
+## What This Covers
+- Auth-linked user profiles and role model (subscriber/admin)
+- Stripe-ready subscription records
+- Charity directory and user charity preference (minimum 10%)
+- Independent donation records
+- Stableford score storage with automatic latest-5 retention
+- Monthly draw model (random/weighted) with simulation table
+- Draw entries, winner verification, payout status
+- Prize pool ledger fields for 40/35/25 tier logic and rollover tracking
+- Row Level Security policies for user/admin access boundaries
+
+## Notes
+- Backend service role key bypasses RLS for server-side administrative operations.
+- Assign at least one admin by promoting a profile role after user signup.
+- Draw month is normalized to first day of month by constraint.
