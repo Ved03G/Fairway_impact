@@ -1,13 +1,28 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { apiPost } from "../lib/api";
+import { apiGet, apiPost } from "../lib/api";
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const { session } = useAuth();
+  const { session, user } = useAuth();
   const [loadingPlan, setLoadingPlan] = useState("");
   const [error, setError] = useState("");
+  const [charities, setCharities] = useState([]);
+
+  useEffect(() => {
+    apiGet("/api/charities")
+      .then((payload) => setCharities(payload.items || []))
+      .catch(() => setCharities([]));
+  }, []);
+
+  const spotlightCharity = useMemo(() => {
+    if (charities.length === 0) {
+      return null;
+    }
+
+    return charities.find((item) => item.is_featured) || charities[0];
+  }, [charities]);
 
   async function subscribe(planType) {
     if (!session?.access_token) {
@@ -35,66 +50,419 @@ export default function HomePage() {
   }
 
   return (
-    <section className="grid gap-8 rounded-3xl border border-black/5 bg-white/70 p-8 shadow-xl backdrop-blur md:grid-cols-2 md:p-12">
-      <div>
-        <p className="mb-3 text-xs font-bold uppercase tracking-[0.25em] text-(--sage)">
-          Charity First Golf Platform
-        </p>
-        <h1 className="mb-4 text-4xl font-black leading-tight text-(--ink) md:text-6xl">
-          Track scores. Fund causes. Win monthly draws.
-        </h1>
-        <p className="max-w-xl text-lg text-slate-700">
-          Subscription-powered play with transparent charity impact and draw rewards.
-        </p>
-
-        <div className="mt-3 flex flex-wrap gap-3">
-          <Link to="/charities" className="text-sm font-semibold text-(--ocean)">
-            Explore charities
+    <>
+      <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.7)] shadow-xl shadow-black/5 backdrop-blur-md">
+        <div className="mx-auto flex h-20 w-full max-w-400 items-center justify-between px-6 md:px-8">
+          <Link to="/" className="font-headline text-2xl font-black tracking-tight text-on-surface">
+            Editorial Impact
           </Link>
-          <Link to="/dashboard" className="text-sm font-semibold text-(--sage)">
-            Open subscriber dashboard
-          </Link>
+          <div className="hidden items-center gap-8 md:flex">
+            <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" href="#dashboard">
+              Dashboard
+            </a>
+            <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" href="#draws">
+              Draws
+            </a>
+            <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" href="#charity">
+              Charity
+            </a>
+            <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" href="#impact">
+              Impact
+            </a>
+          </div>
+          <div className="flex items-center gap-3">
+            {user ? (
+              <Link to="/dashboard" className="font-headline text-lg font-bold tracking-tight text-primary">
+                Profile
+              </Link>
+            ) : (
+              <Link to="/login" className="font-headline text-lg font-bold tracking-tight text-primary">
+                Profile
+              </Link>
+            )}
+          </div>
         </div>
+      </nav>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => subscribe("monthly")}
-            disabled={Boolean(loadingPlan)}
-            className="rounded-xl bg-(--ink) px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
-          >
-            {loadingPlan === "monthly" ? "Loading..." : "Subscribe Monthly"}
-          </button>
-          <button
-            type="button"
-            onClick={() => subscribe("yearly")}
-            disabled={Boolean(loadingPlan)}
-            className="rounded-xl bg-(--gold) px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
-          >
-            {loadingPlan === "yearly" ? "Loading..." : "Subscribe Yearly"}
-          </button>
+      <main className="pt-20">
+        <section className="relative flex min-h-230 items-center overflow-hidden px-6 py-20 md:px-8" id="dashboard">
+          <div className="absolute inset-0 -z-10">
+            <img
+              className="h-full w-full object-cover"
+              alt="Diverse friends smiling in warm daylight"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDdPMsPn-fxroKlrf-IX3MTBfJiklMzikkm74qLdjhQD8NXYNNsVUIMP671baDb4dnXhHtI1VxWxxNL7Fc8TMTVm2teWDVYRoL3eeUvxZSoA8memKfeaIUgXJ731g5Phd4cMmVz_w1BljR_wCtev-dc4lLu75z7of4iI7a9V5D_0F2Ov9TYsDPTFKOUXyeC0N_mvArDWj6dcw7XsgcwlP5IrtOlWNYQ3Og3RKR31tD6YLJbN42fCtN_4CEN2EhGmalKulKHT3pskyc"
+            />
+            <div className="absolute inset-0 bg-linear-to-r from-surface via-[rgba(249,249,252,0.6)] to-transparent" />
+          </div>
+
+          <div className="max-w-4xl space-y-10">
+            <div className="space-y-4">
+              <span className="font-label text-sm font-bold uppercase tracking-[0.2em] text-tertiary">A New Paradigm of Play</span>
+              <h1 className="font-headline text-6xl leading-[0.9] font-black tracking-tight text-on-surface md:text-8xl">
+                Your Game.
+                <br />
+                Your Charity.
+                <br />
+                <span className="text-primary">Your Win.</span>
+              </h1>
+            </div>
+
+            <p className="max-w-2xl text-xl font-medium leading-relaxed text-on-surface-variant md:text-2xl">
+              We have redesigned the golf experience to center around collective impact. Every round you play fuels
+              community change while entering you into high-stakes reward pools.
+            </p>
+
+            <div className="flex flex-col gap-4 pt-4 sm:flex-row">
+              <a
+                href="#subscriptions"
+                className="gradient-primary rounded-full px-10 py-5 text-center font-headline text-lg font-bold text-on-primary shadow-lg shadow-primary/20 transition-all hover:scale-105 active:scale-95"
+              >
+                Start Impacting
+              </a>
+              <a
+                href="#impact"
+                className="rounded-full border border-outline-variant/30 bg-[rgba(249,249,252,0.5)] px-10 py-5 text-center font-headline text-lg font-bold backdrop-blur-sm transition-colors hover:bg-surface-container-low"
+              >
+                Learn More
+              </a>
+            </div>
+            {error ? <p className="text-sm text-red-700">{error}</p> : null}
+          </div>
+        </section>
+
+        <section className="bg-surface-container-low px-6 py-32 md:px-8" id="impact">
+          <div className="mx-auto max-w-400">
+            <div className="mb-20 space-y-4">
+              <h2 className="font-headline text-5xl font-extrabold tracking-tight">The Modern Circle</h2>
+              <p className="max-w-xl text-xl text-on-surface-variant">
+                Transparent, efficient, and deeply rewarding. Here is how we redefine the score.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-4">
+              {[
+                {
+                  icon: "subscriptions",
+                  step: "01",
+                  title: "Subscription",
+                  text: "Choose your impact tier. Your monthly contribution builds the foundation for social change.",
+                },
+                {
+                  icon: "military_tech",
+                  step: "02",
+                  title: "Score",
+                  text: "Log your rounds. Your performance on the course translates into impact points for your chosen cause.",
+                },
+                {
+                  icon: "volunteer_activism",
+                  step: "03",
+                  title: "Charity",
+                  text: "Watch the real-world results. We curate top-tier charities where every dollar is visible.",
+                },
+                {
+                  icon: "emoji_events",
+                  step: "04",
+                  title: "Win",
+                  text: "Enter monthly prize pools where impact members share in substantial rewards.",
+                },
+              ].map((item, idx) => (
+                <div
+                  key={item.step}
+                  className={`flex flex-col justify-between rounded-xl bg-surface-container-lowest p-10 ${
+                    idx % 2 === 1 ? "md:translate-y-8" : ""
+                  }`}
+                >
+                  <div className="mb-12 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+                    <span className="material-symbols-outlined text-3xl text-primary">{item.icon}</span>
+                  </div>
+                  <div className="space-y-4">
+                    <span className="font-headline text-4xl font-black text-primary/20">{item.step}</span>
+                    <h3 className="font-headline text-2xl font-bold">{item.title}</h3>
+                    <p className="leading-relaxed text-on-surface-variant">{item.text}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="overflow-hidden px-6 py-32 md:px-8" id="charity">
+          <div className="mx-auto flex max-w-400 flex-col items-center gap-20 lg:flex-row">
+            <div className="relative w-full lg:w-1/2">
+              <div className="aspect-4/5 overflow-hidden rounded-xl shadow-2xl shadow-black/10">
+                <img
+                  className="h-full w-full object-cover"
+                  alt="Community volunteers working together"
+                  src={
+                    spotlightCharity?.image_url ||
+                    "https://lh3.googleusercontent.com/aida-public/AB6AXuASvsYTebupzZunbep36ZxR07xJ-9hMu5V5aFf8CbTzS39O_AWLv5wbhBun6qQaBlKfWvABa67916zWLfFLBSROK9TppO8w72Yh9aYo74mYJYIOJDIadsBWjfomzrEtjath3nZDKEVdN8iEGPRokkpx0qmboIux-4uzgBd1eVg0KCaZarU4aapJrvOEcvo-FKmpCuc2rlOuZfjmj8gPz2HUONLU8P8hmTx5YXYaaP_2Nnp7Ngh9I9unVcJJiod3P5WPNXgA9EPSS-s"
+                  }
+                />
+              </div>
+              <div className="absolute -bottom-10 -right-10 hidden max-w-xs rounded-xl bg-surface-container-lowest p-8 shadow-xl shadow-black/10 md:block">
+                <p className="mb-2 font-headline font-bold text-tertiary">Total Impact to Date</p>
+                <p className="font-headline text-4xl font-black text-on-surface">$2.4M</p>
+                <p className="mt-2 text-sm text-on-surface-variant">
+                  Delivered to local projects through memberships and independent donations.
+                </p>
+              </div>
+            </div>
+
+            <div className="w-full space-y-10 lg:w-1/2">
+              <div className="space-y-6">
+                <span className="font-label text-sm font-bold uppercase tracking-widest text-primary">Monthly Spotlight</span>
+                <h2 className="font-headline text-5xl font-black leading-tight tracking-tight md:text-6xl">
+                  {spotlightCharity?.name || "Elevating Local Communities"}
+                </h2>
+                <p className="text-xl leading-relaxed text-on-surface-variant">
+                  {spotlightCharity?.description ||
+                    "This month, we are focusing our resources on high-transparency local projects that create measurable change."}
+                </p>
+              </div>
+              <div className="pt-6">
+                <Link
+                  to={spotlightCharity ? `/charities/${spotlightCharity.id}` : "/charities"}
+                  className="group inline-flex items-center gap-4 font-headline text-xl font-bold text-primary"
+                >
+                  View Profile
+                  <span className="material-symbols-outlined transition-transform group-hover:translate-x-2">arrow_forward</span>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="bg-surface-container-low px-6 py-32 md:px-8" id="draws">
+          <div className="mx-auto max-w-400">
+            <div className="mx-auto mb-20 max-w-3xl space-y-6 text-center">
+              <h2 className="font-headline text-5xl font-black">The Impact Prize Pool</h2>
+              <p className="text-lg font-medium leading-relaxed text-on-surface-variant">
+                Our draw mechanics are transparent. Every eligible member joins monthly draws, and rewards are split by
+                3/4/5 number matches with rollover support.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+              <div className="rounded-xl bg-surface-container-lowest p-1 transition-transform hover:-translate-y-2">
+                <div className="space-y-6 p-10">
+                  <div className="flex items-start justify-between">
+                    <span className="rounded-full bg-surface-container-high px-4 py-1 text-xs font-bold uppercase tracking-wider">Level 01</span>
+                    <span className="material-symbols-outlined text-primary-fixed-dim">stars</span>
+                  </div>
+                  <h3 className="font-headline text-3xl font-black">3-Number Match</h3>
+                  <p className="text-on-surface-variant">High-probability tier with consistent value returns.</p>
+                  <div className="pt-4">
+                    <span className="font-headline font-bold text-primary">Automatic Entry</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="gradient-primary rounded-xl p-1 shadow-2xl shadow-primary/20 transition-transform hover:-translate-y-2">
+                <div className="h-full rounded-[0.625rem] bg-surface-container-lowest p-10">
+                  <div className="space-y-6">
+                    <div className="flex items-start justify-between">
+                      <span className="rounded-full bg-primary-fixed px-4 py-1 text-xs font-bold uppercase tracking-wider text-primary">Level 02</span>
+                      <span className="material-symbols-outlined text-primary">award_star</span>
+                    </div>
+                    <h3 className="font-headline text-3xl font-black">4-Number Match</h3>
+                    <p className="text-on-surface-variant">Premium rewards with stronger payouts and impact multiplier.</p>
+                    <div className="pt-4">
+                      <span className="font-headline font-bold text-primary">Impact Multiplier Applied</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-surface-container-lowest p-1 transition-transform hover:-translate-y-2">
+                <div className="space-y-6 p-10">
+                  <div className="flex items-start justify-between">
+                    <span className="rounded-full bg-surface-container-high px-4 py-1 text-xs font-bold uppercase tracking-wider">Level 03</span>
+                    <span className="material-symbols-outlined text-tertiary">diamond</span>
+                  </div>
+                  <h3 className="font-headline text-3xl font-black">5-Number Match</h3>
+                  <p className="text-on-surface-variant">Life-changing tier with rollover-backed top prizes.</p>
+                  <div className="pt-4">
+                    <span className="font-headline font-bold text-primary">The Ultimate Reward</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="px-6 py-32 md:px-8" id="subscriptions">
+          <div className="mx-auto max-w-4xl">
+            <div className="mb-16 text-center">
+              <h2 className="mb-4 font-headline text-5xl font-black">Choose Your Path</h2>
+              <p className="text-on-surface-variant">
+                Secure your place in the movement. Subscription starts your draw participation and impact tracking.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+              <div className="space-y-8 rounded-xl bg-surface-container-low p-10">
+                <div className="space-y-2">
+                  <h3 className="font-headline text-2xl font-bold">Monthly Impact</h3>
+                  <div className="flex items-baseline gap-1">
+                    <span className="font-headline text-5xl font-black text-on-surface">$20</span>
+                    <span className="font-bold text-on-surface-variant">/mo</span>
+                  </div>
+                </div>
+                <ul className="space-y-4">
+                  <li className="flex items-center gap-3">
+                    <span className="material-symbols-outlined text-xl text-primary">check_circle</span>
+                    <span className="font-medium text-on-surface-variant">Monthly Prize Entry</span>
+                  </li>
+                  <li className="flex items-center gap-3">
+                    <span className="material-symbols-outlined text-xl text-primary">check_circle</span>
+                    <span className="font-medium text-on-surface-variant">Impact Dashboard</span>
+                  </li>
+                  <li className="flex items-center gap-3">
+                    <span className="material-symbols-outlined text-xl text-primary">check_circle</span>
+                    <span className="font-medium text-on-surface-variant">Score Tracking & Points</span>
+                  </li>
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => subscribe("monthly")}
+                  disabled={Boolean(loadingPlan)}
+                  className="w-full rounded-full border border-primary py-4 font-headline font-bold text-primary transition-all hover:bg-primary hover:text-on-primary disabled:opacity-60"
+                >
+                  {loadingPlan === "monthly" ? "Loading..." : "Select Plan"}
+                </button>
+              </div>
+
+              <div className="relative space-y-8 overflow-hidden rounded-xl bg-on-surface p-10">
+                <div className="absolute right-6 top-6 rounded-full bg-primary px-3 py-1 text-[10px] font-black uppercase tracking-tight text-on-primary">
+                  Save $60
+                </div>
+                <div className="space-y-2">
+                  <h3 className="font-headline text-2xl font-bold text-white">Annual Legacy</h3>
+                  <div className="flex items-baseline gap-1 text-white">
+                    <span className="font-headline text-5xl font-black">$180</span>
+                    <span className="font-bold text-slate-400">/yr</span>
+                  </div>
+                </div>
+                <ul className="space-y-4 text-slate-300">
+                  <li className="flex items-center gap-3">
+                    <span className="material-symbols-outlined text-xl text-primary-container">check_circle</span>
+                    <span className="font-medium">All Monthly Benefits</span>
+                  </li>
+                  <li className="flex items-center gap-3">
+                    <span className="material-symbols-outlined text-xl text-primary-container">check_circle</span>
+                    <span className="font-medium">Founding Member Status</span>
+                  </li>
+                  <li className="flex items-center gap-3">
+                    <span className="material-symbols-outlined text-xl text-primary-container">check_circle</span>
+                    <span className="font-medium">Exclusive Partner Perks</span>
+                  </li>
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => subscribe("yearly")}
+                  disabled={Boolean(loadingPlan)}
+                  className="gradient-primary w-full rounded-full py-4 font-headline font-bold text-on-primary shadow-xl shadow-primary/20 transition-all hover:scale-[1.02] disabled:opacity-60"
+                >
+                  {loadingPlan === "yearly" ? "Loading..." : "Select Plan"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="overflow-hidden bg-surface-container-low px-6 py-32 md:px-8">
+          <div className="mx-auto max-w-400">
+            <h2 className="mb-20 text-center font-headline text-5xl font-black">Voice of the Movement</h2>
+            <div className="flex flex-col gap-8 md:flex-row">
+              <div className="relative flex-1 space-y-8 rounded-xl bg-surface-container-lowest p-12">
+                <span className="material-symbols-outlined absolute right-8 top-8 text-6xl text-primary/10">format_quote</span>
+                <p className="text-2xl font-medium leading-relaxed italic text-on-surface">
+                  Finally, a platform that aligns the game with a purpose that matters.
+                </p>
+                <div className="flex items-center gap-4">
+                  <div className="h-14 w-14 overflow-hidden rounded-full">
+                    <img
+                      className="h-full w-full object-cover"
+                      alt="Member portrait"
+                      src="https://lh3.googleusercontent.com/aida-public/AB6AXuDYAFqEIXxxFjnIi5D7nRDOAWdKPPEDDEmaNjN5FhPow0PW7xOEdm716OJlh5VLwUkNkZ6QZUPQnG3IkweBQgfC2qUvglclCvXM4vIfABYstvOTwXbYDYbEVtDlIZfxGhdZ4xmRx3sGc_K0ZDievL7-OoKPbn0ozeo5ZTCTUbVQ4UoYokEO-mvPt2YrKEkucjqdadxfz8_GIDBf7zPeyyaWyLvPA8Paxfq3QJbh8Xynkdd4K7f6dCJ_mVMJd9RIgffV66OPw9Tpy6k"
+                    />
+                  </div>
+                  <div>
+                    <p className="font-headline font-bold">Marcus Chen</p>
+                    <p className="text-sm text-on-surface-variant">Member since 2023</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="relative flex-1 space-y-8 rounded-xl bg-surface-container-lowest p-12">
+                <span className="material-symbols-outlined absolute right-8 top-8 text-6xl text-primary/10">format_quote</span>
+                <p className="text-2xl font-medium leading-relaxed italic text-on-surface">
+                  The transparency is unmatched. This is a partnership between players and charities doing real work.
+                </p>
+                <div className="flex items-center gap-4">
+                  <div className="h-14 w-14 overflow-hidden rounded-full">
+                    <img
+                      className="h-full w-full object-cover"
+                      alt="Charity partner portrait"
+                      src="https://lh3.googleusercontent.com/aida-public/AB6AXuCwmb76RuheNguy113Tk9AA3ed6PMNOA4YYQ9fkV_pc2pDYYU1baSzja343j4ZyNPBmQQpbqaMwUCNq1NelE0q8N7F5jMOUOxWgkahqnJ-8aVTN6OjuGYQIHKA_xjPxe9892bhuHxWsfWkLmFzH5SgsMPafHmpp5aPHzpP2YqntrzeI1okwthufEANTx8kIu_CFg_OXcjqbV9W7QM4heXiOa1UeWbGQSbnSmZ0tAHqek_p5PtkP9DUKjftGFsnAkpezsAjxgwd1Ssk"
+                    />
+                  </div>
+                  <div>
+                    <p className="font-headline font-bold">Sarah Williams</p>
+                    <p className="text-sm text-on-surface-variant">Charity Partner Director</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="relative overflow-hidden bg-surface px-6 py-40 text-center md:px-8">
+          <div className="relative z-10 mx-auto max-w-4xl space-y-12">
+            <h2 className="font-headline text-6xl font-black leading-none tracking-tight text-on-surface md:text-8xl">
+              Join the <span className="text-primary">Movement.</span>
+            </h2>
+            <p className="mx-auto max-w-2xl text-2xl text-on-surface-variant">
+              Your next round could change a life. Start your journey with Editorial Impact today.
+            </p>
+            <div className="pt-8">
+              <a
+                href="#subscriptions"
+                className="gradient-primary rounded-full px-16 py-6 font-headline text-2xl font-black text-on-primary shadow-2xl shadow-primary/30 transition-all hover:scale-105 active:scale-95"
+              >
+                Start Impacting
+              </a>
+            </div>
+          </div>
+          <div className="absolute -left-40 -top-40 h-96 w-96 rounded-full bg-primary/5 blur-3xl" />
+          <div className="absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-tertiary/5 blur-3xl" />
+        </section>
+      </main>
+
+      <footer className="w-full bg-surface-container-low pb-10 pt-20">
+        <div className="mx-auto flex w-full max-w-400 flex-col items-center gap-8 px-6 md:px-8">
+          <div className="font-headline text-xl font-bold text-on-surface">Editorial Impact</div>
+          <nav className="flex flex-wrap justify-center gap-8">
+            <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant/60 transition-colors hover:text-on-surface" href="#">
+              Privacy Policy
+            </a>
+            <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant/60 transition-colors hover:text-on-surface" href="#impact">
+              Impact Report
+            </a>
+            <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant/60 transition-colors hover:text-on-surface" href="#">
+              Terms of Service
+            </a>
+            <Link className="font-label text-xs uppercase tracking-wide text-on-surface-variant/60 transition-colors hover:text-on-surface" to="/charities">
+              Contact
+            </Link>
+          </nav>
+          <div className="mt-10 w-full border-t border-outline-variant/10 pt-10 text-center">
+            <p className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant/40">
+              © 2026 Editorial Impact. The Philanthropic Curator.
+            </p>
+          </div>
         </div>
-
-        {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <article className="rounded-2xl bg-(--paper) p-5">
-          <p className="text-sm text-slate-500">Plans</p>
-          <p className="mt-2 text-3xl font-bold text-(--ink)">Monthly + Yearly</p>
-        </article>
-        <article className="rounded-2xl bg-(--paper) p-5">
-          <p className="text-sm text-slate-500">Scores</p>
-          <p className="mt-2 text-3xl font-bold text-(--ink)">Latest 5</p>
-        </article>
-        <article className="rounded-2xl bg-(--paper) p-5">
-          <p className="text-sm text-slate-500">Charity Minimum</p>
-          <p className="mt-2 text-3xl font-bold text-(--ink)">10%</p>
-        </article>
-        <article className="rounded-2xl bg-(--paper) p-5">
-          <p className="text-sm text-slate-500">Draw Tiers</p>
-          <p className="mt-2 text-3xl font-bold text-(--ink)">5 / 4 / 3</p>
-        </article>
-      </div>
-    </section>
+      </footer>
+    </>
   );
 }

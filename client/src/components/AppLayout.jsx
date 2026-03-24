@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { signOut, useAuth } from "../context/AuthContext";
 
 function navClassName({ isActive }) {
@@ -10,6 +11,11 @@ function navClassName({ isActive }) {
 
 export default function AppLayout() {
   const { user } = useAuth();
+  const location = useLocation();
+
+  if (location.pathname === "/") {
+    return <Outlet />;
+  }
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-6xl px-6 py-8 md:px-10">

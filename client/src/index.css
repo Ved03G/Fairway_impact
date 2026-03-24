@@ -1,11 +1,27 @@
 @import "tailwindcss";
 
+@theme {
+  --color-surface: #f9f9fc;
+  --color-surface-container-low: #f3f3f6;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-high: #e8e8ea;
+  --color-primary: #003ec7;
+  --color-primary-container: #0052ff;
+  --color-primary-fixed: #dde1ff;
+  --color-primary-fixed-dim: #b7c4ff;
+  --color-tertiary: #8c2f00;
+  --color-on-surface: #1a1c1e;
+  --color-on-surface-variant: #434656;
+  --color-on-primary: #ffffff;
+  --color-outline-variant: #c3c5d9;
+}
+
 :root {
-  --paper: #f7f3ea;
-  --ink: #15202b;
-  --gold: #c49a4a;
-  --ocean: #0f6d8c;
-  --sage: #7a8d5d;
+  --paper: #f9f9fc;
+  --ink: #1a1c1e;
+  --gold: #8c2f00;
+  --ocean: #003ec7;
+  --sage: #0052ff;
 }
 
 * {
@@ -14,11 +30,42 @@
 
 body {
   margin: 0;
-  font-family: "Source Sans 3", "Segoe UI", sans-serif;
+  font-family: "Manrope", "Segoe UI", sans-serif;
   color: var(--ink);
-  background:
-    radial-gradient(circle at 15% 20%, rgba(196, 154, 74, 0.15), transparent 45%),
-    radial-gradient(circle at 85% 70%, rgba(15, 109, 140, 0.12), transparent 45%),
-    var(--paper);
+  background: var(--paper);
   min-height: 100vh;
+}
+
+.font-headline {
+  font-family: "Epilogue", "Manrope", sans-serif;
+}
+
+.font-body,
+.font-label {
+  font-family: "Manrope", "Segoe UI", sans-serif;
+}
+
+.gradient-primary {
+  background: linear-gradient(135deg, #003ec7 0%, #0052ff 100%);
+}
+
+.glass {
+  background: rgba(249, 249, 252, 0.7);
+  backdrop-filter: blur(12px);
+}
+
+.material-symbols-outlined {
+  font-family: "Material Symbols Outlined";
+  font-weight: 400;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-smoothing: antialiased;
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
 }
