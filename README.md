@@ -40,3 +40,5 @@ Deliver an MVP that satisfies the PRD with incremental, traceable git commits.
 	- `APP_BASE_URL`
 - For local webhook testing:
 	- `stripe listen --forward-to localhost:4000/api/stripe/webhook`
+- Full sandbox setup guide:
+	- `docs/stripe-sandbox-setup.md`

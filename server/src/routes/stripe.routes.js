@@ -19,9 +19,27 @@ function getPlanPriceId(planType) {
 }
 
 stripeRouter.get("/config", (_req, res) => {
+  const missing = [];
+
+  if (!env.stripeSecretKey) {
+    missing.push("STRIPE_SECRET_KEY");
+  }
+  if (!env.stripeWebhookSecret) {
+    missing.push("STRIPE_WEBHOOK_SECRET");
+  }
+  if (!env.stripePriceMonthly) {
+    missing.push("STRIPE_PRICE_MONTHLY");
+  }
+  if (!env.stripePriceYearly) {
+    missing.push("STRIPE_PRICE_YEARLY");
+  }
+
   res.status(200).json({
     stripeReady: hasStripeConfig(),
     pricesReady: Boolean(env.stripePriceMonthly && env.stripePriceYearly),
+    webhookReady: Boolean(env.stripeWebhookSecret),
+    sandboxMode: env.stripeSecretKey.startsWith("sk_test_"),
+    missing,
   });
 });
 
