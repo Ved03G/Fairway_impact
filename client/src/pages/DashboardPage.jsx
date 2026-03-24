@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
 import { assertSupabaseClient } from "../lib/supabase";
@@ -21,6 +22,7 @@ export default function DashboardPage() {
   const [subscriptionBusy, setSubscriptionBusy] = useState(false);
   const [proofFiles, setProofFiles] = useState({});
   const [proofBusyId, setProofBusyId] = useState("");
+  const [showAllocationEditor, setShowAllocationEditor] = useState(false);
 
   useEffect(() => {
     const token = session?.access_token;
@@ -218,235 +220,446 @@ export default function DashboardPage() {
     }
   }
 
+  const displayName =
+    profile?.metadata?.full_name
+    || user?.user_metadata?.full_name
+    || user?.email?.split("@")[0]
+    || "Member";
+
+  const currentCharity = charities.find((item) => item.id === selectedCharityId) || charities[0] || null;
+  const normalizedContribution = Math.min(100, Math.max(10, Number(contributionPercent || 10)));
+  const scoreTotal = scores.reduce((sum, item) => sum + Number(item.score || 0), 0);
+  const estimatedImpact = ((Number(subscription?.amount_cents || 0) / 100) * normalizedContribution) / 100 * Math.max(1, scoreTotal / 10);
+  const totalWon = Number(drawSummary?.winnings?.totalWonCents || 0) / 100;
+  const impactDisplayValue = estimatedImpact + totalWon;
+  const recentWinners = (drawSummary?.winnings?.items || []).slice(0, 2);
+
+  const drawCards = [
+    {
+      title: "The Invitational",
+      value: `$${(totalWon > 0 ? totalWon : 5000).toLocaleString()}`,
+      status: (drawSummary?.participation?.drawsEntered || 0) > 0 ? "Registered" : "Ready to Enter",
+      icon: "confirmation_number",
+      tone: "text-primary",
+    },
+    {
+      title: "The Open Draw",
+      value: drawSummary?.participation?.upcomingDraw?.draw_month
+        ? new Date(drawSummary.participation.upcomingDraw.draw_month).toLocaleDateString()
+        : "TBD",
+      status: "Join Draw",
+      icon: "calendar_month",
+      tone: "text-on-surface-variant",
+    },
+    {
+      title: "Impact Masters",
+      value: `${normalizedContribution.toFixed(0)}% Charity`,
+      status: "Priority Entry",
+      icon: "emoji_events",
+      tone: "text-tertiary",
+    },
+  ];
+
   return (
-    <section className="grid gap-4">
-      <h1 className="text-3xl font-black text-(--ink)">Subscriber Dashboard</h1>
-      <div className="rounded-2xl border border-black/10 bg-white/70 p-6">
-        <p className="text-sm text-slate-500">Logged in as</p>
-        <p className="mt-1 text-lg font-semibold text-slate-900">{user?.email}</p>
-      </div>
+    <>
+      <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.7)] shadow-xl shadow-black/5 backdrop-blur-md">
+        <div className="mx-auto flex h-20 w-full max-w-400 items-center justify-between px-6 md:px-8">
+          <div className="flex items-center gap-8 md:gap-12">
+            <Link to="/" className="font-headline text-2xl font-black tracking-tight text-on-surface">
+              Editorial Impact
+            </Link>
+            <div className="hidden gap-8 md:flex">
+              <a className="border-b-2 border-primary font-headline text-lg font-bold tracking-tight text-primary" href="#dashboard-top">
+                Dashboard
+              </a>
+              <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary" href="#draw-cycle">
+                Draws
+              </a>
+              <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary" to="/charities">
+                Charity
+              </Link>
+              <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary" to="/#impact">
+                Impact
+              </Link>
+            </div>
+          </div>
 
-      <div className="rounded-2xl border border-black/10 bg-white/70 p-6">
-        <h2 className="text-xl font-bold text-(--ink)">Subscription Status</h2>
-        {subscription ? (
-          <div className="mt-3 grid gap-2">
-            <p className="text-sm text-slate-700">
-              Plan: <span className="font-semibold uppercase">{subscription.plan_type}</span>
-            </p>
-            <p className="text-sm text-slate-700">
-              Status: <span className="font-semibold uppercase">{subscription.status}</span>
-            </p>
-            <p className="text-sm text-slate-700">
-              Renewal: {subscription.current_period_end ? new Date(subscription.current_period_end).toLocaleString() : "N/A"}
-            </p>
-            <p className="text-sm text-slate-700">
-              Cancel at period end: {subscription.cancel_at_period_end ? "Yes" : "No"}
-            </p>
+          <div className="flex items-center gap-3">
+            <Link to="/charities" className="rounded-full px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-low">
+              Support
+            </Link>
+            <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-surface-container-high text-xs font-bold text-on-surface">
+              {String(displayName || "M")
+                .split(" ")
+                .map((part) => part[0])
+                .slice(0, 2)
+                .join("")
+                .toUpperCase()}
+            </div>
+          </div>
+        </div>
+      </nav>
 
-            <div className="mt-2 flex flex-wrap gap-2">
+      <main className="mx-auto max-w-400 space-y-16 px-6 pb-20 pt-32" id="dashboard-top">
+        <header className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div className="space-y-2">
+            <h1 className="font-headline text-5xl font-black tracking-tight text-on-surface">Welcome back, {displayName}.</h1>
+            <p className="max-w-xl text-lg text-on-surface-variant">
+              Your current impact is fueling verified charity initiatives. Here is your curator overview.
+            </p>
+            <p className="text-xs text-on-surface-variant">Signed in as {user?.email}</p>
+          </div>
+
+          <div className="rounded-xl bg-surface-container-low px-6 py-4">
+            <div className="flex items-center gap-3">
+              <span className="material-symbols-outlined text-tertiary" style={{ fontVariationSettings: '"FILL" 1' }}>
+                volunteer_activism
+              </span>
+              <div>
+                <p className="font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant">Total Impact</p>
+                <p className="font-headline text-2xl font-bold text-on-surface">${impactDisplayValue.toFixed(2)}</p>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {error ? <p className="text-sm font-semibold text-red-700">{error}</p> : null}
+        {preferenceMessage ? <p className="text-sm font-semibold text-emerald-700">{preferenceMessage}</p> : null}
+
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
+          <div className="group flex flex-col justify-between rounded-xl bg-surface-container-lowest p-8 transition-all duration-300 hover:shadow-2xl hover:shadow-black/5 md:col-span-4">
+            <div className="space-y-6">
+              <div className="flex items-start justify-between">
+                <span className="rounded-full bg-[rgba(0,62,199,0.1)] px-3 py-1 font-label text-[10px] font-black uppercase tracking-widest text-primary">
+                  {subscription?.status === "active" ? "Active Member" : "Member"}
+                </span>
+                <span className="material-symbols-outlined text-[rgba(67,70,86,0.4)]">verified_user</span>
+              </div>
+
+              <div className="space-y-1">
+                <h3 className="font-headline text-3xl font-bold tracking-tight">{subscription?.plan_type === "yearly" ? "Impact Yearly" : "Impact Monthly"}</h3>
+                <p className="font-medium text-on-surface-variant">
+                  {subscription?.current_period_end
+                    ? `Renews on ${new Date(subscription.current_period_end).toLocaleDateString()}`
+                    : "Complete checkout to activate membership"}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-10 space-y-3 pt-6">
               <button
                 type="button"
                 onClick={openBillingPortal}
-                disabled={subscriptionBusy}
-                className="rounded-xl bg-(--ocean) px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                disabled={subscriptionBusy || !subscription?.stripe_customer_id}
+                className="flex w-full items-center justify-between rounded-xl bg-surface-container-low px-4 py-3 text-sm font-bold text-primary transition-transform hover:translate-x-1 disabled:opacity-50"
               >
-                Manage billing
+                Manage Subscription
+                <span className="material-symbols-outlined text-sm">arrow_forward</span>
               </button>
 
-              {!subscription.cancel_at_period_end ? (
-                <button
-                  type="button"
-                  onClick={() => updateCancellation("cancel")}
-                  disabled={subscriptionBusy}
-                  className="rounded-xl bg-red-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                >
-                  Cancel at period end
-                </button>
-              ) : (
+              {subscription?.cancel_at_period_end ? (
                 <button
                   type="button"
                   onClick={() => updateCancellation("resume")}
                   disabled={subscriptionBusy}
-                  className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  className="w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50"
                 >
-                  Resume renewal
+                  Resume Renewal
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => updateCancellation("cancel")}
+                  disabled={subscriptionBusy || !subscription?.stripe_subscription_id}
+                  className="w-full rounded-xl bg-[rgba(186,26,26,0.92)] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[rgba(186,26,26,1)] disabled:opacity-50"
+                >
+                  Cancel at Period End
                 </button>
               )}
             </div>
           </div>
-        ) : (
-          <p className="mt-2 text-sm text-slate-600">No subscription synced yet. Complete checkout to activate.</p>
-        )}
-      </div>
-      <div className="rounded-2xl border border-black/10 bg-white/70 p-6">
-        <p className="text-sm text-slate-500">Backend Session Check</p>
-        {error ? (
-          <p className="mt-2 text-sm text-red-600">{error}</p>
-        ) : (
-          <pre className="mt-2 overflow-auto text-xs text-slate-700">{JSON.stringify(profile, null, 2)}</pre>
-        )}
-      </div>
 
-      <div className="rounded-2xl border border-black/10 bg-white/70 p-6">
-        <h2 className="text-xl font-bold text-(--ink)">Add Stableford Score</h2>
-        <p className="mt-1 text-sm text-slate-600">The system keeps only your latest 5 scores.</p>
+          <div className="group relative overflow-hidden rounded-xl bg-surface-container-high p-8 md:col-span-8">
+            <div className="relative z-10 flex h-full flex-col justify-between gap-8 md:flex-row md:items-end">
+              <div className="max-w-xs space-y-2">
+                <h2 className="font-headline text-3xl font-extrabold tracking-tight">Record Score</h2>
+                <p className="text-sm text-on-surface-variant">Every point contributed adds to your global impact multiplier.</p>
+              </div>
 
-        <form onSubmit={submitScore} className="mt-4 grid gap-3 sm:grid-cols-3">
-          <input
-            type="number"
-            min="1"
-            max="45"
-            required
-            value={score}
-            onChange={(e) => setScore(e.target.value)}
-            placeholder="Score (1-45)"
-            className="rounded-xl border border-black/10 px-3 py-2"
-          />
-          <input
-            type="date"
-            required
-            value={playedAt}
-            onChange={(e) => setPlayedAt(e.target.value)}
-            className="rounded-xl border border-black/10 px-3 py-2"
-          />
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded-xl bg-(--ink) px-3 py-2 font-semibold text-white disabled:opacity-50"
-          >
-            {busy ? "Saving..." : "Save score"}
-          </button>
-        </form>
-      </div>
-
-      <div className="rounded-2xl border border-black/10 bg-white/70 p-6">
-        <h2 className="text-xl font-bold text-(--ink)">Latest Scores</h2>
-        <ul className="mt-4 grid gap-2">
-          {scores.length === 0 ? (
-            <li className="text-sm text-slate-600">No scores yet.</li>
-          ) : (
-            scores.map((item) => (
-              <li key={item.id} className="flex items-center justify-between rounded-xl bg-(--paper) px-4 py-2">
-                <span className="font-semibold text-slate-900">{item.score} pts</span>
-                <span className="text-sm text-slate-600">{new Date(item.playedAt).toLocaleDateString()}</span>
-              </li>
-            ))
-          )}
-        </ul>
-      </div>
-
-      <div className="rounded-2xl border border-black/10 bg-white/70 p-6">
-        <h2 className="text-xl font-bold text-(--ink)">Draw Participation</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Draws entered: {drawSummary?.participation?.drawsEntered ?? 0}
-        </p>
-        <p className="text-sm text-slate-600">
-          Upcoming draw:{" "}
-          {drawSummary?.participation?.upcomingDraw?.draw_month
-            ? new Date(drawSummary.participation.upcomingDraw.draw_month).toLocaleDateString()
-            : "TBD"}
-        </p>
-      </div>
-
-      <div className="rounded-2xl border border-black/10 bg-white/70 p-6">
-        <h2 className="text-xl font-bold text-(--ink)">Winnings Overview</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Total won: ${((drawSummary?.winnings?.totalWonCents || 0) / 100).toFixed(2)}
-        </p>
-
-        <ul className="mt-3 grid gap-3">
-          {(drawSummary?.winnings?.items || []).length === 0 ? (
-            <li className="text-sm text-slate-600">No winnings yet.</li>
-          ) : (
-            drawSummary.winnings.items.map((winner) => (
-              <li key={winner.id} className="rounded-xl bg-(--paper) p-3">
-                <p className="font-semibold text-slate-900">
-                  Match {winner.match_tier} - ${(winner.prize_cents / 100).toFixed(2)}
-                </p>
-                <p className="text-xs text-slate-600">
-                  Verification: {winner.verification_status} | Payout: {winner.payout_status}
-                </p>
-
-                {winner.proof_access_url ? (
-                  <a href={winner.proof_access_url} target="_blank" rel="noreferrer" className="text-xs text-(--ocean)">
-                    View uploaded proof
-                  </a>
-                ) : null}
-
-                <div className="mt-2 flex flex-wrap gap-2">
+              <form onSubmit={submitScore} className="flex w-full flex-1 flex-col gap-4 md:flex-row md:items-end">
+                <div className="flex-1 space-y-2">
+                  <label className="ml-1 font-label text-[10px] font-black uppercase tracking-wider text-on-surface-variant">Stableford Score</label>
                   <input
-                    type="file"
-                    accept=".png,.jpg,.jpeg,.webp,.pdf"
-                    onChange={(e) =>
-                      setProofFiles((prev) => ({
-                        ...prev,
-                        [winner.id]: e.target.files?.[0] || null,
-                      }))
-                    }
-                    className="min-w-70 flex-1 rounded-lg border border-black/10 px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-(--ocean) file:px-3 file:py-1 file:text-xs file:font-semibold file:text-white"
+                    type="number"
+                    min="1"
+                    max="45"
+                    required
+                    value={score}
+                    onChange={(e) => setScore(e.target.value)}
+                    className="h-16 w-full rounded-xl bg-surface-container-lowest px-6 text-2xl font-bold focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+                <div className="flex-1 space-y-2">
+                  <label className="ml-1 font-label text-[10px] font-black uppercase tracking-wider text-on-surface-variant">Play Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={playedAt}
+                    onChange={(e) => setPlayedAt(e.target.value)}
+                    className="h-16 w-full rounded-xl bg-surface-container-lowest px-6 text-sm font-bold focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="gradient-primary h-16 rounded-xl px-8 font-headline text-lg font-bold text-white shadow-lg shadow-[rgba(0,62,199,0.2)] transition-all hover:scale-105 active:scale-95 disabled:opacity-50"
+                >
+                  {busy ? "Saving..." : "Submit"}
+                </button>
+              </form>
+            </div>
+            <div className="pointer-events-none absolute -bottom-20 -right-20 opacity-5 transition-transform duration-700 group-hover:scale-110">
+              <span className="material-symbols-outlined text-[220px]" style={{ fontVariationSettings: '"wght" 700' }}>sports_golf</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-12 md:grid-cols-12">
+          <div className="space-y-8 md:col-span-7">
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline text-2xl font-bold tracking-tight">Recent Rounds</h2>
+              <button type="button" className="font-label text-xs font-bold uppercase tracking-widest text-primary hover:underline">
+                Full History
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {scores.length === 0 ? (
+                <div className="rounded-xl bg-surface-container-lowest p-6 text-sm text-on-surface-variant">No rounds recorded yet.</div>
+              ) : (
+                scores.map((item, index) => (
+                  <div key={item.id} className="flex items-center justify-between rounded-xl bg-surface-container-lowest p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/5">
+                    <div className="flex items-center gap-6">
+                      <div className={`flex h-12 w-12 items-center justify-center rounded-full ${index === 0 ? "bg-[rgba(0,62,199,0.08)]" : "bg-surface-container-low"}`}>
+                        <span className={`material-symbols-outlined ${index === 0 ? "text-primary" : "text-on-surface-variant"}`}>calendar_today</span>
+                      </div>
+                      <div>
+                        <p className="font-headline font-bold">Round #{scores.length - index}</p>
+                        <p className="text-xs font-medium text-on-surface-variant">
+                          {new Date(item.playedAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-headline text-2xl font-black text-on-surface">{item.score}</p>
+                      <p className={`font-label text-[10px] font-bold uppercase tracking-widest ${Number(item.score) >= 40 ? "text-tertiary" : "text-[rgba(67,70,86,0.45)]"}`}>
+                        {Number(item.score) >= 40 ? "High Impact" : "Standard"}
+                      </p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-8 md:col-span-5">
+            <div className="relative overflow-hidden rounded-xl bg-surface-container-lowest p-10 space-y-8">
+              <div className="relative z-10 space-y-2">
+                <h2 className="font-headline text-2xl font-bold tracking-tight">Active Philanthropy</h2>
+                <p className="text-sm text-on-surface-variant">Your performance translates directly to social change.</p>
+              </div>
+
+              <div className="relative z-10 flex items-center gap-4">
+                <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-surface-container-low text-xs font-bold text-primary">
+                  {currentCharity?.name ? currentCharity.name.slice(0, 2).toUpperCase() : "CH"}
+                </div>
+                <div>
+                  <h4 className="font-headline text-xl font-bold text-on-surface">{currentCharity?.name || "Choose a Charity"}</h4>
+                  <p className="font-bold text-[10px] uppercase tracking-widest text-tertiary">
+                    {currentCharity ? "Supporting active projects" : "No allocation selected"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="relative z-10 space-y-4">
+                <div className="flex items-end justify-between">
+                  <span className="font-label text-sm font-bold">Contribution Level</span>
+                  <span className="font-headline text-2xl font-black text-primary">{normalizedContribution.toFixed(0)}%</span>
+                </div>
+                <div className="h-3 w-full overflow-hidden rounded-full bg-surface-container-high">
+                  <div className="gradient-primary h-full rounded-full" style={{ width: `${normalizedContribution}%` }} />
+                </div>
+                <p className="text-[10px] leading-relaxed text-on-surface-variant">
+                  Your current contribution setting is applied to tournament-linked impact distribution.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowAllocationEditor((prev) => !prev)}
+                className="relative z-10 w-full rounded-xl border border-primary py-4 font-headline font-bold text-primary transition-colors hover:bg-[rgba(0,62,199,0.05)]"
+              >
+                {showAllocationEditor ? "Hide Allocation" : "Modify Allocation"}
+              </button>
+
+              {showAllocationEditor ? (
+                <form onSubmit={saveCharityPreference} className="relative z-10 grid gap-3">
+                  <select
+                    value={selectedCharityId}
+                    onChange={(e) => setSelectedCharityId(e.target.value)}
+                    required
+                    className="h-12 rounded-xl bg-surface-container-low px-4 text-sm text-on-surface"
+                  >
+                    {charities.length === 0 ? (
+                      <option value="">No charities found</option>
+                    ) : (
+                      charities.map((charity) => (
+                        <option key={charity.id} value={charity.id}>
+                          {charity.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  <input
+                    type="number"
+                    min="10"
+                    max="100"
+                    step="0.01"
+                    value={contributionPercent}
+                    onChange={(e) => setContributionPercent(e.target.value)}
+                    className="h-12 rounded-xl bg-surface-container-low px-4 text-sm text-on-surface"
+                    required
                   />
                   <button
-                    type="button"
-                    onClick={() => uploadProof(winner.id)}
-                    disabled={proofBusyId === winner.id || !proofFiles[winner.id]}
-                    className="rounded-lg bg-(--ink) px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    type="submit"
+                    disabled={savingPreference || charities.length === 0}
+                    className="gradient-primary rounded-xl py-3 font-headline font-bold text-white transition-all hover:scale-[1.01] disabled:opacity-50"
                   >
-                    {proofBusyId === winner.id ? "Uploading..." : "Upload proof"}
+                    {savingPreference ? "Saving..." : "Save Allocation"}
                   </button>
+                </form>
+              ) : null}
+
+              <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[rgba(0,62,199,0.05)] blur-3xl" />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-12" id="draw-cycle">
+          <div className="space-y-8 rounded-xl bg-surface-container-low p-8 md:col-span-8">
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <h2 className="font-headline text-2xl font-bold tracking-tight">Upcoming Draw Cycle</h2>
+                <p className="text-xs font-medium uppercase tracking-widest text-on-surface-variant">
+                  Entry period active
+                </p>
+              </div>
+              <div className="flex -space-x-3">
+                {String(displayName)
+                  .split(" ")
+                  .map((part) => part[0])
+                  .slice(0, 1)
+                  .concat(["AS", "BK"])
+                  .map((tag) => (
+                    <div key={tag} className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-surface bg-surface-container-high text-[10px] font-bold">
+                      {tag}
+                    </div>
+                  ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+              {drawCards.map((card) => (
+                <div key={card.title} className="space-y-4 rounded-xl bg-surface-container-lowest p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/5">
+                  <p className="font-label text-[10px] font-black uppercase tracking-widest text-on-surface-variant">{card.title}</p>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={`material-symbols-outlined ${card.tone}`} style={{ fontVariationSettings: '"FILL" 1' }}>{card.icon}</span>
+                    <span className="font-headline text-xl font-bold">{card.value}</span>
+                  </div>
+                  <div className={`flex items-center gap-2 text-[10px] font-bold ${card.tone}`}>
+                    <span className="material-symbols-outlined text-[14px]">check_circle</span>
+                    {card.status}
+                  </div>
                 </div>
-              </li>
-            ))
-          )}
-        </ul>
-      </div>
+              ))}
+            </div>
+          </div>
 
-      <div className="rounded-2xl border border-black/10 bg-white/70 p-6">
-        <h2 className="text-xl font-bold text-(--ink)">Charity Preference</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Select your charity and choose contribution percentage (minimum 10%).
-        </p>
+          <div className="relative flex flex-col justify-between overflow-hidden rounded-xl bg-primary p-8 text-white md:col-span-4">
+            <div className="relative z-10 space-y-6">
+              <h3 className="font-headline text-xl font-bold tracking-tight">Winners Circle</h3>
 
-        <form onSubmit={saveCharityPreference} className="mt-4 grid gap-3 sm:grid-cols-3">
-          <select
-            value={selectedCharityId}
-            onChange={(e) => setSelectedCharityId(e.target.value)}
-            required
-            className="rounded-xl border border-black/10 px-3 py-2"
-          >
-            {charities.length === 0 ? (
-              <option value="">No charities found</option>
-            ) : (
-              charities.map((charity) => (
-                <option key={charity.id} value={charity.id}>
-                  {charity.name}
-                </option>
-              ))
-            )}
-          </select>
+              {(drawSummary?.winnings?.items || []).length === 0 ? (
+                <p className="text-xs text-white/80">No winnings yet. Keep submitting rounds and stay active in the draw cycle.</p>
+              ) : (
+                <div className="space-y-4">
+                  {recentWinners.map((winner) => (
+                    <div key={winner.id} className="space-y-2 rounded-lg bg-[rgba(255,255,255,0.06)] p-3">
+                      <p className="text-xs font-bold">Match {winner.match_tier}</p>
+                      <p className="text-[10px] text-white/80">Prize ${(Number(winner.prize_cents || 0) / 100).toFixed(2)}</p>
+                      <p className="text-[10px] text-white/80">
+                        Verification {winner.verification_status} | Payout {winner.payout_status}
+                      </p>
 
-          <input
-            type="number"
-            min="10"
-            max="100"
-            step="0.01"
-            value={contributionPercent}
-            onChange={(e) => setContributionPercent(e.target.value)}
-            required
-            className="rounded-xl border border-black/10 px-3 py-2"
-            placeholder="Contribution %"
-          />
+                      {winner.proof_access_url ? (
+                        <a href={winner.proof_access_url} target="_blank" rel="noreferrer" className="text-[10px] font-bold uppercase tracking-widest underline-offset-2 hover:underline">
+                          View Proof
+                        </a>
+                      ) : (
+                        <div className="grid gap-2">
+                          <input
+                            type="file"
+                            accept=".png,.jpg,.jpeg,.webp,.pdf"
+                            onChange={(e) =>
+                              setProofFiles((prev) => ({
+                                ...prev,
+                                [winner.id]: e.target.files?.[0] || null,
+                              }))
+                            }
+                            className="rounded-lg bg-white/10 p-2 text-[10px] file:mr-2 file:rounded file:border-0 file:bg-white file:px-2 file:py-1 file:text-[10px] file:font-bold file:text-primary"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => uploadProof(winner.id)}
+                            disabled={proofBusyId === winner.id || !proofFiles[winner.id]}
+                            className="rounded-lg bg-white/90 px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-primary disabled:opacity-50"
+                          >
+                            {proofBusyId === winner.id ? "Uploading..." : "Upload Proof"}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
-          <button
-            type="submit"
-            disabled={savingPreference || charities.length === 0}
-            className="rounded-xl bg-(--ocean) px-3 py-2 font-semibold text-white disabled:opacity-50"
-          >
-            {savingPreference ? "Saving..." : "Save preference"}
-          </button>
-        </form>
+            <div className="relative z-10 mt-6 pt-4">
+              <Link to="/admin" className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest transition-transform hover:translate-x-1">
+                Proof & Verification
+                <span className="material-symbols-outlined text-sm">open_in_new</span>
+              </Link>
+            </div>
 
-        {preferenceMessage ? <p className="mt-2 text-sm text-emerald-700">{preferenceMessage}</p> : null}
-      </div>
-    </section>
+            <div className="absolute -bottom-4 -right-4 opacity-10">
+              <span className="material-symbols-outlined text-[120px]">workspace_premium</span>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <footer className="w-full bg-surface-container-low pb-10 pt-20">
+        <div className="mx-auto flex w-full max-w-400 flex-col items-center gap-4 px-6 text-center md:px-8">
+          <span className="font-headline text-lg font-bold text-on-surface">Editorial Impact</span>
+          <div className="flex flex-wrap justify-center gap-8">
+            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">Privacy Policy</a>
+            <Link className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" to="/#impact">Impact Report</Link>
+            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">Terms of Service</a>
+            <Link className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" to="/charities">Contact</Link>
+          </div>
+          <p className="font-label text-[10px] text-[rgba(67,70,86,0.4)]">© 2026 Editorial Impact. The Philanthropic Curator.</p>
+        </div>
+      </footer>
+    </>
   );
 }
