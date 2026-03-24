@@ -13,7 +13,11 @@ export default function AppLayout() {
   const { user } = useAuth();
   const location = useLocation();
 
-  if (location.pathname === "/" || location.pathname === "/dashboard") {
+  if (
+    location.pathname === "/"
+    || location.pathname === "/dashboard"
+    || location.pathname === "/charities"
+  ) {
     return <Outlet />;
   }
 

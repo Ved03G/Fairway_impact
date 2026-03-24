@@ -647,19 +647,6 @@ export default function DashboardPage() {
           </div>
         </div>
       </main>
-
-      <footer className="w-full bg-surface-container-low pb-10 pt-20">
-        <div className="mx-auto flex w-full max-w-400 flex-col items-center gap-4 px-6 text-center md:px-8">
-          <span className="font-headline text-lg font-bold text-on-surface">Editorial Impact</span>
-          <div className="flex flex-wrap justify-center gap-8">
-            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">Privacy Policy</a>
-            <Link className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" to="/#impact">Impact Report</Link>
-            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">Terms of Service</a>
-            <Link className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" to="/charities">Contact</Link>
-          </div>
-          <p className="font-label text-[10px] text-[rgba(67,70,86,0.4)]">© 2026 Editorial Impact. The Philanthropic Curator.</p>
-        </div>
-      </footer>
     </>
   );
 }
