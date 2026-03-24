@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
@@ -16,6 +16,12 @@ export default function CharitiesPage() {
   const [contributionPercent, setContributionPercent] = useState("25");
   const [savingPreference, setSavingPreference] = useState(false);
   const [visibleCount, setVisibleCount] = useState(6);
+  const [isDraggingRail, setIsDraggingRail] = useState(false);
+  const featuredRailRef = useRef(null);
+  const railDraggingRef = useRef(false);
+  const railHoverRef = useRef(false);
+  const railStartXRef = useRef(0);
+  const railStartScrollRef = useRef(0);
 
   const initialSearch = useMemo(() => searchParams.get("q") || "", [searchParams]);
   const [query, setQuery] = useState(initialSearch);
@@ -101,6 +107,98 @@ export default function CharitiesPage() {
     const remainder = filteredCharities.filter((item) => !item.is_featured);
     return [...featured, ...remainder].slice(0, 12);
   }, [filteredCharities]);
+
+  const featuredRailCards = useMemo(
+    () => (featuredCharities.length === 0 ? charities : featuredCharities).slice(0, 9),
+    [charities, featuredCharities],
+  );
+
+  const marqueeCards = useMemo(() => {
+    if (featuredRailCards.length === 0) {
+      return [];
+    }
+
+    return [...featuredRailCards, ...featuredRailCards];
+  }, [featuredRailCards]);
+
+  useEffect(() => {
+    const rail = featuredRailRef.current;
+
+    if (!rail || marqueeCards.length === 0) {
+      return;
+    }
+
+    const tick = () => {
+      if (railHoverRef.current || railDraggingRef.current) {
+        return;
+      }
+
+      const halfWidth = rail.scrollWidth / 2;
+
+      if (halfWidth <= 0) {
+        return;
+      }
+
+      if (rail.scrollLeft >= halfWidth) {
+        rail.scrollLeft -= halfWidth;
+      }
+
+      rail.scrollLeft += 0.65;
+    };
+
+    const id = window.setInterval(tick, 16);
+
+    return () => {
+      window.clearInterval(id);
+    };
+  }, [marqueeCards]);
+
+  function onRailMouseDown(event) {
+    const rail = featuredRailRef.current;
+
+    if (!rail) {
+      return;
+    }
+
+    railDraggingRef.current = true;
+    setIsDraggingRail(true);
+    railStartXRef.current = event.pageX;
+    railStartScrollRef.current = rail.scrollLeft;
+  }
+
+  function onRailMouseMove(event) {
+    const rail = featuredRailRef.current;
+
+    if (!rail || !railDraggingRef.current) {
+      return;
+    }
+
+    const delta = event.pageX - railStartXRef.current;
+    rail.scrollLeft = railStartScrollRef.current - delta;
+  }
+
+  function onRailMouseUp() {
+    railDraggingRef.current = false;
+    setIsDraggingRail(false);
+  }
+
+  function onRailScroll() {
+    const rail = featuredRailRef.current;
+
+    if (!rail) {
+      return;
+    }
+
+    const halfWidth = rail.scrollWidth / 2;
+
+    if (halfWidth <= 0) {
+      return;
+    }
+
+    if (rail.scrollLeft >= halfWidth) {
+      rail.scrollLeft -= halfWidth;
+    }
+  }
 
   const listedCharities = useMemo(() => filteredCharities.slice(0, visibleCount), [filteredCharities, visibleCount]);
 
@@ -368,10 +466,29 @@ export default function CharitiesPage() {
             <p className="hidden font-label text-xs font-bold uppercase tracking-[0.2em] text-tertiary md:block">Curated Impact</p>
           </div>
 
-          <div className="overflow-x-auto pb-3">
+          <div
+            ref={featuredRailRef}
+            className={`no-scrollbar overflow-x-auto overflow-y-visible px-1 pb-16 pt-4 md:pt-8 ${isDraggingRail ? "cursor-grabbing select-none" : "cursor-grab"}`}
+            onMouseDown={onRailMouseDown}
+            onMouseMove={onRailMouseMove}
+            onMouseUp={onRailMouseUp}
+            onMouseLeave={() => {
+              railHoverRef.current = false;
+              onRailMouseUp();
+            }}
+            onMouseEnter={() => {
+              railHoverRef.current = true;
+            }}
+            onScroll={onRailScroll}
+          >
             <div className="flex w-max gap-8 pr-4">
-              {(featuredCharities.length === 0 ? charities : featuredCharities).slice(0, 9).map((charity, index) => (
-                <article key={charity.id} className="group w-75 shrink-0 cursor-pointer sm:w-82.5">
+              {marqueeCards.map((charity, index) => (
+                <article
+                  key={`${charity.id}-${index}`}
+                  className={`group w-75 shrink-0 cursor-pointer transition-transform duration-500 sm:w-82.5 ${
+                    index % 2 === 0 ? "md:-translate-y-5" : "md:translate-y-10"
+                  }`}
+                >
                   <Link to={`/charities/${charity.id}`} className="block overflow-hidden rounded-xl shadow-[0_24px_50px_-30px_rgba(26,28,30,0.45)] transition-transform duration-500 group-hover:-translate-y-1">
                     <div className="relative h-105">
                       <img
