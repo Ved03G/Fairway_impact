@@ -8,6 +8,7 @@ export default function DashboardPage() {
   const [subscription, setSubscription] = useState(null);
   const [scores, setScores] = useState([]);
   const [charities, setCharities] = useState([]);
+  const [drawSummary, setDrawSummary] = useState(null);
   const [selectedCharityId, setSelectedCharityId] = useState("");
   const [contributionPercent, setContributionPercent] = useState("10");
   const [preferenceMessage, setPreferenceMessage] = useState("");
@@ -17,6 +18,8 @@ export default function DashboardPage() {
   const [busy, setBusy] = useState(false);
   const [savingPreference, setSavingPreference] = useState(false);
   const [subscriptionBusy, setSubscriptionBusy] = useState(false);
+  const [proofDrafts, setProofDrafts] = useState({});
+  const [proofBusyId, setProofBusyId] = useState("");
 
   useEffect(() => {
     const token = session?.access_token;
@@ -31,11 +34,14 @@ export default function DashboardPage() {
       apiGet("/api/scores", token),
       apiGet("/api/charities", token),
       apiGet("/api/charities/preference/me", token),
+      apiGet("/api/draws/me", token),
     ])
-      .then(([profilePayload, subscriptionPayload, scorePayload, charitiesPayload, preferencePayload]) => {
+      .then(
+        ([profilePayload, subscriptionPayload, scorePayload, charitiesPayload, preferencePayload, drawsPayload]) => {
         setProfile(profilePayload.user);
         setSubscription(subscriptionPayload.subscription || null);
         setScores(scorePayload.items || []);
+        setDrawSummary(drawsPayload || null);
 
         const charityItems = charitiesPayload.items || [];
         setCharities(charityItems);
@@ -48,7 +54,8 @@ export default function DashboardPage() {
           setSelectedCharityId(charityItems[0].id);
           setContributionPercent("10");
         }
-      })
+        },
+      )
       .catch((err) => setError(err.message));
   }, [session]);
 
@@ -144,6 +151,32 @@ export default function DashboardPage() {
       setError(err.message);
     } finally {
       setSavingPreference(false);
+    }
+  }
+
+  async function uploadProof(winnerId) {
+    if (!session?.access_token) {
+      return;
+    }
+
+    const proofUrl = String(proofDrafts[winnerId] || "").trim();
+
+    if (!proofUrl) {
+      setError("Please add proof URL before upload");
+      return;
+    }
+
+    setProofBusyId(winnerId);
+    setError("");
+
+    try {
+      await apiPost(`/api/draws/winners/${winnerId}/proof`, session.access_token, { proofUrl });
+      const refreshed = await apiGet("/api/draws/me", session.access_token);
+      setDrawSummary(refreshed || null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setProofBusyId("");
     }
   }
 
@@ -258,6 +291,66 @@ export default function DashboardPage() {
               <li key={item.id} className="flex items-center justify-between rounded-xl bg-(--paper) px-4 py-2">
                 <span className="font-semibold text-slate-900">{item.score} pts</span>
                 <span className="text-sm text-slate-600">{new Date(item.playedAt).toLocaleDateString()}</span>
+              </li>
+            ))
+          )}
+        </ul>
+      </div>
+
+      <div className="rounded-2xl border border-black/10 bg-white/70 p-6">
+        <h2 className="text-xl font-bold text-(--ink)">Draw Participation</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Draws entered: {drawSummary?.participation?.drawsEntered ?? 0}
+        </p>
+        <p className="text-sm text-slate-600">
+          Upcoming draw:{" "}
+          {drawSummary?.participation?.upcomingDraw?.draw_month
+            ? new Date(drawSummary.participation.upcomingDraw.draw_month).toLocaleDateString()
+            : "TBD"}
+        </p>
+      </div>
+
+      <div className="rounded-2xl border border-black/10 bg-white/70 p-6">
+        <h2 className="text-xl font-bold text-(--ink)">Winnings Overview</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Total won: ${((drawSummary?.winnings?.totalWonCents || 0) / 100).toFixed(2)}
+        </p>
+
+        <ul className="mt-3 grid gap-3">
+          {(drawSummary?.winnings?.items || []).length === 0 ? (
+            <li className="text-sm text-slate-600">No winnings yet.</li>
+          ) : (
+            drawSummary.winnings.items.map((winner) => (
+              <li key={winner.id} className="rounded-xl bg-(--paper) p-3">
+                <p className="font-semibold text-slate-900">
+                  Match {winner.match_tier} - ${(winner.prize_cents / 100).toFixed(2)}
+                </p>
+                <p className="text-xs text-slate-600">
+                  Verification: {winner.verification_status} | Payout: {winner.payout_status}
+                </p>
+
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <input
+                    type="url"
+                    value={proofDrafts[winner.id] || winner.proof_url || ""}
+                    onChange={(e) =>
+                      setProofDrafts((prev) => ({
+                        ...prev,
+                        [winner.id]: e.target.value,
+                      }))
+                    }
+                    placeholder="Proof screenshot URL"
+                    className="min-w-70 flex-1 rounded-lg border border-black/10 px-3 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => uploadProof(winner.id)}
+                    disabled={proofBusyId === winner.id}
+                    className="rounded-lg bg-(--ink) px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    {proofBusyId === winner.id ? "Uploading..." : "Upload proof"}
+                  </button>
+                </div>
               </li>
             ))
           )}

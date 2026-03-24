@@ -26,6 +26,7 @@ export const env = {
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || "",
   stripePriceMonthly: process.env.STRIPE_PRICE_MONTHLY || "",
   stripePriceYearly: process.env.STRIPE_PRICE_YEARLY || "",
+  prizePoolPercent: Number(process.env.PRIZE_POOL_PERCENT || 20),
   adminEmails,
 };
 

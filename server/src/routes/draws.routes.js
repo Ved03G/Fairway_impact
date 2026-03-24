@@ -1,0 +1,331 @@
+import { Router } from "express";
+import { getSupabaseAdminClient, getSupabaseClient } from "../config/supabase.js";
+import { requireAdmin } from "../middleware/requireAdmin.js";
+import { requireAuth } from "../middleware/requireAuth.js";
+import { runDraw } from "../services/drawEngine.js";
+
+const drawsRouter = Router();
+
+function getDbClient() {
+  return getSupabaseAdminClient() || getSupabaseClient();
+}
+
+function firstOfMonthFromInput(input) {
+  if (!input) {
+    return null;
+  }
+
+  const normalized = new Date(input);
+  if (Number.isNaN(normalized.getTime())) {
+    return null;
+  }
+
+  return new Date(Date.UTC(normalized.getUTCFullYear(), normalized.getUTCMonth(), 1)).toISOString().slice(0, 10);
+}
+
+async function getDrawById(db, drawId) {
+  const { data, error } = await db
+    .from("draws")
+    .select("id,draw_month,draw_mode,status,drawn_numbers,published_at,simulated_at,jackpot_rollover_cents")
+    .eq("id", drawId)
+    .single();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data;
+}
+
+drawsRouter.get("/public/latest", async (_req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const { data: draw, error: drawError } = await db
+    .from("draws")
+    .select("id,draw_month,draw_mode,status,drawn_numbers,published_at")
+    .eq("status", "published")
+    .order("draw_month", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (drawError) {
+    return res.status(500).json({ error: drawError.message });
+  }
+
+  if (!draw) {
+    return res.status(200).json({ draw: null, winners: [] });
+  }
+
+  const { data: winners } = await db
+    .from("winners")
+    .select("id,match_tier,prize_cents,payout_status,verification_status,profiles!winners_user_id_fkey(full_name)")
+    .eq("draw_id", draw.id)
+    .order("match_tier", { ascending: false });
+
+  return res.status(200).json({ draw, winners: winners || [] });
+});
+
+drawsRouter.get("/me", requireAuth, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const [{ data: entries, error: entriesError }, { data: winners, error: winnersError }, { data: upcomingDraw }] =
+    await Promise.all([
+      db
+        .from("draw_entries")
+        .select("draw_id,matched_count,eligible,draws(draw_month,status)")
+        .eq("user_id", req.user.id)
+        .order("created_at", { ascending: false })
+        .limit(20),
+      db
+        .from("winners")
+        .select("id,draw_id,match_tier,prize_cents,payout_status,verification_status,proof_url,draws(draw_month)")
+        .eq("user_id", req.user.id)
+        .order("created_at", { ascending: false })
+        .limit(20),
+      db
+        .from("draws")
+        .select("id,draw_month,status")
+        .in("status", ["draft", "simulated"])
+        .order("draw_month", { ascending: true })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+  if (entriesError || winnersError) {
+    return res.status(500).json({ error: entriesError?.message || winnersError?.message });
+  }
+
+  const totalWonCents = (winners || []).reduce((sum, winner) => sum + Number(winner.prize_cents || 0), 0);
+
+  return res.status(200).json({
+    participation: {
+      drawsEntered: entries?.length || 0,
+      upcomingDraw: upcomingDraw || null,
+    },
+    winnings: {
+      totalWonCents,
+      items: winners || [],
+    },
+    entries: entries || [],
+  });
+});
+
+drawsRouter.get("/admin/overview", requireAuth, requireAdmin, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const month = firstOfMonthFromInput(req.query.month);
+
+  let drawQuery = db
+    .from("draws")
+    .select("id,draw_month,draw_mode,status,drawn_numbers,published_at,simulated_at,jackpot_rollover_cents")
+    .order("draw_month", { ascending: false })
+    .limit(1);
+
+  if (month) {
+    drawQuery = db
+      .from("draws")
+      .select("id,draw_month,draw_mode,status,drawn_numbers,published_at,simulated_at,jackpot_rollover_cents")
+      .eq("draw_month", month)
+      .limit(1);
+  }
+
+  const { data: draw, error: drawError } = await drawQuery.maybeSingle();
+
+  if (drawError) {
+    return res.status(500).json({ error: drawError.message });
+  }
+
+  if (!draw) {
+    return res.status(200).json({ draw: null, prizePool: null, winners: [] });
+  }
+
+  const [{ data: prizePool }, { data: winners }] = await Promise.all([
+    db
+      .from("prize_pools")
+      .select("*")
+      .eq("draw_id", draw.id)
+      .maybeSingle(),
+    db
+      .from("winners")
+      .select("id,user_id,match_tier,prize_cents,payout_status,verification_status,proof_url,profiles!winners_user_id_fkey(full_name)")
+      .eq("draw_id", draw.id)
+      .order("match_tier", { ascending: false }),
+  ]);
+
+  return res.status(200).json({ draw, prizePool: prizePool || null, winners: winners || [] });
+});
+
+drawsRouter.post("/simulate", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const db = getDbClient();
+
+    if (!db) {
+      return res.status(500).json({ error: "Supabase is not configured" });
+    }
+
+    const mode = req.body?.mode || "random";
+    const month = req.body?.month || null;
+    if (month && !firstOfMonthFromInput(month)) {
+      return res.status(400).json({ error: "month must be a valid date value" });
+    }
+
+    const result = await runDraw({
+      db,
+      mode,
+      monthValue: month,
+      createdBy: req.user.id,
+      persist: false,
+    });
+
+    return res.status(200).json({ message: "Simulation completed", ...result });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+drawsRouter.post("/publish", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const db = getDbClient();
+
+    if (!db) {
+      return res.status(500).json({ error: "Supabase is not configured" });
+    }
+
+    const mode = req.body?.mode || "random";
+    const month = req.body?.month || null;
+    if (month && !firstOfMonthFromInput(month)) {
+      return res.status(400).json({ error: "month must be a valid date value" });
+    }
+
+    const result = await runDraw({
+      db,
+      mode,
+      monthValue: month,
+      createdBy: req.user.id,
+      persist: true,
+    });
+
+    return res.status(200).json({ message: "Draw published", ...result });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+drawsRouter.post("/winners/:winnerId/proof", requireAuth, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const proofUrl = String(req.body?.proofUrl || "").trim();
+
+  if (!proofUrl) {
+    return res.status(400).json({ error: "proofUrl is required" });
+  }
+
+  const { data: winner, error: winnerError } = await db
+    .from("winners")
+    .select("id,user_id,verification_status")
+    .eq("id", req.params.winnerId)
+    .single();
+
+  if (winnerError || !winner) {
+    return res.status(404).json({ error: "Winner record not found" });
+  }
+
+  if (winner.user_id !== req.user.id) {
+    return res.status(403).json({ error: "You can only upload proof for your own winning" });
+  }
+
+  const { data, error } = await db
+    .from("winners")
+    .update({
+      proof_url: proofUrl,
+      verification_status: "pending",
+    })
+    .eq("id", req.params.winnerId)
+    .select("id,proof_url,verification_status")
+    .single();
+
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  return res.status(200).json({ message: "Proof uploaded", winner: data });
+});
+
+drawsRouter.patch("/winners/:winnerId/review", requireAuth, requireAdmin, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const status = String(req.body?.verificationStatus || "").toLowerCase();
+
+  if (!["approved", "rejected"].includes(status)) {
+    return res.status(400).json({ error: "verificationStatus must be approved or rejected" });
+  }
+
+  const { data, error } = await db
+    .from("winners")
+    .update({
+      verification_status: status,
+      reviewed_by: req.user.id,
+      reviewed_at: new Date().toISOString(),
+    })
+    .eq("id", req.params.winnerId)
+    .select("id,verification_status,reviewed_by,reviewed_at")
+    .single();
+
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  return res.status(200).json({ message: "Winner review updated", winner: data });
+});
+
+drawsRouter.patch("/winners/:winnerId/payout", requireAuth, requireAdmin, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const payoutStatus = String(req.body?.payoutStatus || "").toLowerCase();
+
+  if (payoutStatus !== "paid") {
+    return res.status(400).json({ error: "Only payoutStatus=paid is supported" });
+  }
+
+  const { data, error } = await db
+    .from("winners")
+    .update({
+      payout_status: "paid",
+      paid_at: new Date().toISOString(),
+    })
+    .eq("id", req.params.winnerId)
+    .select("id,payout_status,paid_at")
+    .single();
+
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  return res.status(200).json({ message: "Payout updated", winner: data });
+});
+
+export default drawsRouter;
