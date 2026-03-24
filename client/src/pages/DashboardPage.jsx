@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
+import { assertSupabaseClient } from "../lib/supabase";
 
 export default function DashboardPage() {
   const { session, user } = useAuth();
@@ -18,7 +19,7 @@ export default function DashboardPage() {
   const [busy, setBusy] = useState(false);
   const [savingPreference, setSavingPreference] = useState(false);
   const [subscriptionBusy, setSubscriptionBusy] = useState(false);
-  const [proofDrafts, setProofDrafts] = useState({});
+  const [proofFiles, setProofFiles] = useState({});
   const [proofBusyId, setProofBusyId] = useState("");
 
   useEffect(() => {
@@ -154,15 +155,34 @@ export default function DashboardPage() {
     }
   }
 
+  function sanitizeFileName(fileName) {
+    return String(fileName || "proof")
+      .trim()
+      .replace(/\s+/g, "-")
+      .replace(/[^a-zA-Z0-9._-]/g, "")
+      .slice(0, 100);
+  }
+
   async function uploadProof(winnerId) {
     if (!session?.access_token) {
       return;
     }
 
-    const proofUrl = String(proofDrafts[winnerId] || "").trim();
+    const file = proofFiles[winnerId];
+    const allowedMimeTypes = ["image/png", "image/jpeg", "image/webp", "application/pdf"];
 
-    if (!proofUrl) {
-      setError("Please add proof URL before upload");
+    if (!file) {
+      setError("Please select a proof file before upload");
+      return;
+    }
+
+    if (!allowedMimeTypes.includes(file.type)) {
+      setError("Allowed file types: PNG, JPG, WEBP, PDF");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError("File size must be 5MB or less");
       return;
     }
 
@@ -170,9 +190,34 @@ export default function DashboardPage() {
     setError("");
 
     try {
+      const client = assertSupabaseClient();
+      const safeName = sanitizeFileName(file.name);
+      const objectPath = `${user.id}/${winnerId}/${Date.now()}-${safeName}`;
+
+      const { error: uploadError } = await client.storage.from("winner-proofs").upload(objectPath, file, {
+        upsert: false,
+        contentType: file.type || undefined,
+      });
+
+      if (uploadError) {
+        throw new Error(uploadError.message);
+      }
+
+      const { data: publicData } = client.storage.from("winner-proofs").getPublicUrl(objectPath);
+      const proofUrl = publicData?.publicUrl;
+
+      if (!proofUrl) {
+        throw new Error("Failed to resolve uploaded proof URL");
+      }
+
       await apiPost(`/api/draws/winners/${winnerId}/proof`, session.access_token, { proofUrl });
       const refreshed = await apiGet("/api/draws/me", session.access_token);
       setDrawSummary(refreshed || null);
+      setProofFiles((prev) => {
+        const next = { ...prev };
+        delete next[winnerId];
+        return next;
+      });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -329,23 +374,28 @@ export default function DashboardPage() {
                   Verification: {winner.verification_status} | Payout: {winner.payout_status}
                 </p>
 
+                {winner.proof_url ? (
+                  <a href={winner.proof_url} target="_blank" rel="noreferrer" className="text-xs text-(--ocean)">
+                    View uploaded proof
+                  </a>
+                ) : null}
+
                 <div className="mt-2 flex flex-wrap gap-2">
                   <input
-                    type="url"
-                    value={proofDrafts[winner.id] || winner.proof_url || ""}
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.webp,.pdf"
                     onChange={(e) =>
-                      setProofDrafts((prev) => ({
+                      setProofFiles((prev) => ({
                         ...prev,
-                        [winner.id]: e.target.value,
+                        [winner.id]: e.target.files?.[0] || null,
                       }))
                     }
-                    placeholder="Proof screenshot URL"
-                    className="min-w-70 flex-1 rounded-lg border border-black/10 px-3 py-2 text-sm"
+                    className="min-w-70 flex-1 rounded-lg border border-black/10 px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-(--ocean) file:px-3 file:py-1 file:text-xs file:font-semibold file:text-white"
                   />
                   <button
                     type="button"
                     onClick={() => uploadProof(winner.id)}
-                    disabled={proofBusyId === winner.id}
+                    disabled={proofBusyId === winner.id || !proofFiles[winner.id]}
                     className="rounded-lg bg-(--ink) px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
                   >
                     {proofBusyId === winner.id ? "Uploading..." : "Upload proof"}

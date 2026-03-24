@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { env } from "../config/env.js";
 import { getSupabaseAdminClient, getSupabaseClient } from "../config/supabase.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { requireAuth } from "../middleware/requireAuth.js";
@@ -35,6 +36,24 @@ async function getDrawById(db, drawId) {
   }
 
   return data;
+}
+
+function isValidWinnerProofUrl(url) {
+  if (!url || !env.supabaseUrl) {
+    return false;
+  }
+
+  try {
+    const parsed = new URL(url);
+    const expectedHost = new URL(env.supabaseUrl).host;
+
+    return (
+      parsed.host === expectedHost
+      && parsed.pathname.startsWith("/storage/v1/object/public/winner-proofs/")
+    );
+  } catch {
+    return false;
+  }
 }
 
 drawsRouter.get("/public/latest", async (_req, res) => {
@@ -234,6 +253,10 @@ drawsRouter.post("/winners/:winnerId/proof", requireAuth, async (req, res) => {
 
   if (!proofUrl) {
     return res.status(400).json({ error: "proofUrl is required" });
+  }
+
+  if (!isValidWinnerProofUrl(proofUrl)) {
+    return res.status(400).json({ error: "proofUrl must be a valid Supabase winner-proofs URL" });
   }
 
   const { data: winner, error: winnerError } = await db
