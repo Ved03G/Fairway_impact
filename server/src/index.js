@@ -1,23 +1,19 @@
 import cors from "cors";
-import dotenv from "dotenv";
 import express from "express";
-
-dotenv.config();
+import { env } from "./config/env.js";
+import { errorHandler } from "./middleware/errorHandler.js";
+import { notFoundHandler } from "./middleware/notFound.js";
+import healthRouter from "./routes/health.routes.js";
 
 const app = express();
-const port = Number(process.env.PORT || 4000);
 
 app.use(cors());
 app.use(express.json());
 
-app.get("/api/health", (_req, res) => {
-  res.status(200).json({
-    ok: true,
-    service: "golf-charity-api",
-    timestamp: new Date().toISOString(),
-  });
-});
+app.use("/api", healthRouter);
+app.use(notFoundHandler);
+app.use(errorHandler);
 
-app.listen(port, () => {
-  console.log(`API listening on port ${port}`);
+app.listen(env.port, () => {
+  console.log(`API listening on port ${env.port}`);
 });
