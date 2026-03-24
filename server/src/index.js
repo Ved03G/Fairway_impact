@@ -4,6 +4,7 @@ import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { notFoundHandler } from "./middleware/notFound.js";
 import authRouter from "./routes/auth.routes.js";
+import charitiesRouter from "./routes/charities.routes.js";
 import healthRouter from "./routes/health.routes.js";
 import scoresRouter from "./routes/scores.routes.js";
 import stripeRouter from "./routes/stripe.routes.js";
@@ -23,6 +24,7 @@ app.use(express.json());
 
 app.use("/api", healthRouter);
 app.use("/api/auth", authRouter);
+app.use("/api/charities", charitiesRouter);
 app.use("/api/scores", scoresRouter);
 app.use("/api/stripe", stripeRouter);
 app.use(notFoundHandler);

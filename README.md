@@ -21,6 +21,7 @@ Deliver an MVP that satisfies the PRD with incremental, traceable git commits.
 - Supabase-ready auth middleware validates bearer tokens on backend.
 - Frontend uses React Router with protected routes for dashboard/admin pages.
 - Login/signup page is wired to Supabase auth client.
+- Charity selection and contribution preference are available in subscriber dashboard.
 
 ## Supabase Database
 - SQL files are in the `supabase/sql` folder.

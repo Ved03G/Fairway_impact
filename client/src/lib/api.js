@@ -36,3 +36,22 @@ export async function apiPost(path, token, body) {
 
   return payload;
 }
+
+export async function apiPatch(path, token, body) {
+  const response = await fetch(`${apiBaseUrl}${path}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+
+  const payload = await response.json();
+
+  if (!response.ok) {
+    throw new Error(payload?.error || "Request failed");
+  }
+
+  return payload;
+}

@@ -6,10 +6,15 @@ export default function DashboardPage() {
   const { session, user } = useAuth();
   const [profile, setProfile] = useState(null);
   const [scores, setScores] = useState([]);
+  const [charities, setCharities] = useState([]);
+  const [selectedCharityId, setSelectedCharityId] = useState("");
+  const [contributionPercent, setContributionPercent] = useState("10");
+  const [preferenceMessage, setPreferenceMessage] = useState("");
   const [score, setScore] = useState("");
   const [playedAt, setPlayedAt] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [savingPreference, setSavingPreference] = useState(false);
 
   useEffect(() => {
     const token = session?.access_token;
@@ -18,10 +23,27 @@ export default function DashboardPage() {
       return;
     }
 
-    Promise.all([apiGet("/api/auth/me", token), apiGet("/api/scores", token)])
-      .then(([profilePayload, scorePayload]) => {
+    Promise.all([
+      apiGet("/api/auth/me", token),
+      apiGet("/api/scores", token),
+      apiGet("/api/charities", token),
+      apiGet("/api/charities/preference/me", token),
+    ])
+      .then(([profilePayload, scorePayload, charitiesPayload, preferencePayload]) => {
         setProfile(profilePayload.user);
         setScores(scorePayload.items || []);
+
+        const charityItems = charitiesPayload.items || [];
+        setCharities(charityItems);
+
+        const preference = preferencePayload.preference;
+        if (preference) {
+          setSelectedCharityId(preference.charity_id || "");
+          setContributionPercent(String(preference.contribution_percent ?? 10));
+        } else if (charityItems.length > 0) {
+          setSelectedCharityId(charityItems[0].id);
+          setContributionPercent("10");
+        }
       })
       .catch((err) => setError(err.message));
   }, [session]);
@@ -49,6 +71,34 @@ export default function DashboardPage() {
       setError(err.message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function saveCharityPreference(event) {
+    event.preventDefault();
+
+    if (!session?.access_token) {
+      return;
+    }
+
+    setSavingPreference(true);
+    setPreferenceMessage("");
+    setError("");
+
+    try {
+      const payload = await apiPost("/api/charities/preference", session.access_token, {
+        charityId: selectedCharityId,
+        contributionPercent: Number(contributionPercent),
+      });
+
+      const updated = payload.preference;
+      setSelectedCharityId(updated?.charity_id || selectedCharityId);
+      setContributionPercent(String(updated?.contribution_percent ?? contributionPercent));
+      setPreferenceMessage("Charity preference saved");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingPreference(false);
     }
   }
 
@@ -114,6 +164,54 @@ export default function DashboardPage() {
             ))
           )}
         </ul>
+      </div>
+
+      <div className="rounded-2xl border border-black/10 bg-white/70 p-6">
+        <h2 className="text-xl font-bold text-(--ink)">Charity Preference</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Select your charity and choose contribution percentage (minimum 10%).
+        </p>
+
+        <form onSubmit={saveCharityPreference} className="mt-4 grid gap-3 sm:grid-cols-3">
+          <select
+            value={selectedCharityId}
+            onChange={(e) => setSelectedCharityId(e.target.value)}
+            required
+            className="rounded-xl border border-black/10 px-3 py-2"
+          >
+            {charities.length === 0 ? (
+              <option value="">No charities found</option>
+            ) : (
+              charities.map((charity) => (
+                <option key={charity.id} value={charity.id}>
+                  {charity.name}
+                </option>
+              ))
+            )}
+          </select>
+
+          <input
+            type="number"
+            min="10"
+            max="100"
+            step="0.01"
+            value={contributionPercent}
+            onChange={(e) => setContributionPercent(e.target.value)}
+            required
+            className="rounded-xl border border-black/10 px-3 py-2"
+            placeholder="Contribution %"
+          />
+
+          <button
+            type="submit"
+            disabled={savingPreference || charities.length === 0}
+            className="rounded-xl bg-(--ocean) px-3 py-2 font-semibold text-white disabled:opacity-50"
+          >
+            {savingPreference ? "Saving..." : "Save preference"}
+          </button>
+        </form>
+
+        {preferenceMessage ? <p className="mt-2 text-sm text-emerald-700">{preferenceMessage}</p> : null}
       </div>
     </section>
   );
