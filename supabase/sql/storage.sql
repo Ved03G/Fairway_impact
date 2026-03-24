@@ -4,7 +4,7 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values (
   'winner-proofs',
   'winner-proofs',
-  true,
+  false,
   5242880,
   array['image/png', 'image/jpeg', 'image/webp', 'application/pdf']
 )

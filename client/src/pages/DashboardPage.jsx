@@ -203,14 +203,7 @@ export default function DashboardPage() {
         throw new Error(uploadError.message);
       }
 
-      const { data: publicData } = client.storage.from("winner-proofs").getPublicUrl(objectPath);
-      const proofUrl = publicData?.publicUrl;
-
-      if (!proofUrl) {
-        throw new Error("Failed to resolve uploaded proof URL");
-      }
-
-      await apiPost(`/api/draws/winners/${winnerId}/proof`, session.access_token, { proofUrl });
+      await apiPost(`/api/draws/winners/${winnerId}/proof`, session.access_token, { proofPath: objectPath });
       const refreshed = await apiGet("/api/draws/me", session.access_token);
       setDrawSummary(refreshed || null);
       setProofFiles((prev) => {
@@ -374,8 +367,8 @@ export default function DashboardPage() {
                   Verification: {winner.verification_status} | Payout: {winner.payout_status}
                 </p>
 
-                {winner.proof_url ? (
-                  <a href={winner.proof_url} target="_blank" rel="noreferrer" className="text-xs text-(--ocean)">
+                {winner.proof_access_url ? (
+                  <a href={winner.proof_access_url} target="_blank" rel="noreferrer" className="text-xs text-(--ocean)">
                     View uploaded proof
                   </a>
                 ) : null}

@@ -6,6 +6,8 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { runDraw } from "../services/drawEngine.js";
 
 const drawsRouter = Router();
+const PROOF_BUCKET = "winner-proofs";
+const SIGNED_URL_TTL_SECONDS = 60 * 60;
 
 function getDbClient() {
   return getSupabaseAdminClient() || getSupabaseClient();
@@ -38,7 +40,7 @@ async function getDrawById(db, drawId) {
   return data;
 }
 
-function isValidWinnerProofUrl(url) {
+function isLegacyPublicProofUrl(url) {
   if (!url || !env.supabaseUrl) {
     return false;
   }
@@ -54,6 +56,63 @@ function isValidWinnerProofUrl(url) {
   } catch {
     return false;
   }
+}
+
+function isValidProofPathForWinner(path, userId, winnerId) {
+  if (!path || !userId || !winnerId) {
+    return false;
+  }
+
+  return path.startsWith(`${userId}/${winnerId}/`) && !path.includes("..");
+}
+
+function firstOfMonthIso(input) {
+  const month = firstOfMonthFromInput(input);
+
+  if (!month) {
+    return null;
+  }
+
+  return month;
+}
+
+async function attachProofAccessUrls(winners) {
+  if (!Array.isArray(winners) || winners.length === 0) {
+    return [];
+  }
+
+  const admin = getSupabaseAdminClient();
+
+  const signed = await Promise.all(
+    winners.map(async (winner) => {
+      const raw = String(winner.proof_url || "").trim();
+
+      if (!raw) {
+        return { ...winner, proof_access_url: null };
+      }
+
+      if (isLegacyPublicProofUrl(raw)) {
+        return { ...winner, proof_access_url: raw };
+      }
+
+      if (!admin) {
+        return { ...winner, proof_access_url: null };
+      }
+
+      const { data, error } = await admin.storage.from(PROOF_BUCKET).createSignedUrl(raw, SIGNED_URL_TTL_SECONDS);
+
+      if (error) {
+        return { ...winner, proof_access_url: null };
+      }
+
+      return {
+        ...winner,
+        proof_access_url: data?.signedUrl || null,
+      };
+    }),
+  );
+
+  return signed;
 }
 
 drawsRouter.get("/public/latest", async (_req, res) => {
@@ -122,7 +181,9 @@ drawsRouter.get("/me", requireAuth, async (req, res) => {
     return res.status(500).json({ error: entriesError?.message || winnersError?.message });
   }
 
-  const totalWonCents = (winners || []).reduce((sum, winner) => sum + Number(winner.prize_cents || 0), 0);
+  const winnersWithUrls = await attachProofAccessUrls(winners || []);
+
+  const totalWonCents = winnersWithUrls.reduce((sum, winner) => sum + Number(winner.prize_cents || 0), 0);
 
   return res.status(200).json({
     participation: {
@@ -131,7 +192,7 @@ drawsRouter.get("/me", requireAuth, async (req, res) => {
     },
     winnings: {
       totalWonCents,
-      items: winners || [],
+      items: winnersWithUrls,
     },
     entries: entries || [],
   });
@@ -145,6 +206,9 @@ drawsRouter.get("/admin/overview", requireAuth, requireAdmin, async (req, res) =
   }
 
   const month = firstOfMonthFromInput(req.query.month);
+  const payoutStatus = String(req.query.payoutStatus || "").toLowerCase();
+  const verificationStatus = String(req.query.verificationStatus || "").toLowerCase();
+  const search = String(req.query.search || "").trim().toLowerCase();
 
   let drawQuery = db
     .from("draws")
@@ -183,7 +247,123 @@ drawsRouter.get("/admin/overview", requireAuth, requireAdmin, async (req, res) =
       .order("match_tier", { ascending: false }),
   ]);
 
-  return res.status(200).json({ draw, prizePool: prizePool || null, winners: winners || [] });
+  let filteredWinners = winners || [];
+
+  if (["pending", "paid"].includes(payoutStatus)) {
+    filteredWinners = filteredWinners.filter((item) => item.payout_status === payoutStatus);
+  }
+
+  if (["pending", "approved", "rejected"].includes(verificationStatus)) {
+    filteredWinners = filteredWinners.filter((item) => item.verification_status === verificationStatus);
+  }
+
+  if (search) {
+    filteredWinners = filteredWinners.filter((item) => {
+      const fullName = String(item.profiles?.full_name || "").toLowerCase();
+      const userId = String(item.user_id || "").toLowerCase();
+      return fullName.includes(search) || userId.includes(search);
+    });
+  }
+
+  const winnersWithUrls = await attachProofAccessUrls(filteredWinners);
+
+  return res.status(200).json({ draw, prizePool: prizePool || null, winners: winnersWithUrls });
+});
+
+drawsRouter.get("/admin/month-validation", requireAuth, requireAdmin, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const month = firstOfMonthIso(req.query.month || new Date());
+
+  if (!month) {
+    return res.status(400).json({ error: "month must be a valid date value" });
+  }
+
+  const { data: draw, error: drawError } = await db
+    .from("draws")
+    .select("id,draw_month,status,draw_mode,drawn_numbers,jackpot_rollover_cents,published_at")
+    .eq("draw_month", month)
+    .maybeSingle();
+
+  if (drawError) {
+    return res.status(500).json({ error: drawError.message });
+  }
+
+  if (!draw) {
+    return res.status(200).json({
+      month,
+      draw: null,
+      checks: {
+        drawExists: false,
+        published: false,
+      },
+      counts: {
+        entries: 0,
+        winners: 0,
+      },
+      rollover: null,
+    });
+  }
+
+  const [{ data: entries, error: entriesError }, { data: winners, error: winnersError }, { data: prizePool, error: poolError }] = await Promise.all([
+    db.from("draw_entries").select("id", { count: "exact", head: false }).eq("draw_id", draw.id),
+    db.from("winners").select("id,match_tier", { count: "exact", head: false }).eq("draw_id", draw.id),
+    db.from("prize_pools").select("*").eq("draw_id", draw.id).maybeSingle(),
+  ]);
+
+  if (entriesError || winnersError || poolError) {
+    return res.status(500).json({ error: entriesError?.message || winnersError?.message || poolError?.message });
+  }
+
+  const tier5Winners = (winners || []).filter((winner) => winner.match_tier === 5).length;
+
+  const { data: nextDraw } = await db
+    .from("draws")
+    .select("id,draw_month")
+    .gt("draw_month", draw.draw_month)
+    .order("draw_month", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  let nextPool = null;
+  if (nextDraw?.id) {
+    const { data } = await db
+      .from("prize_pools")
+      .select("rollover_in_cents")
+      .eq("draw_id", nextDraw.id)
+      .maybeSingle();
+    nextPool = data || null;
+  }
+
+  const rolloverOut = Number(prizePool?.rollover_out_cents || 0);
+  const rolloverInNext = Number(nextPool?.rollover_in_cents || 0);
+
+  return res.status(200).json({
+    month,
+    draw,
+    counts: {
+      entries: entries?.length || 0,
+      winners: winners?.length || 0,
+      tier5Winners,
+    },
+    checks: {
+      drawExists: true,
+      published: draw.status === "published",
+      hasPrizePoolRow: Boolean(prizePool),
+      rolloverExpectedWhenNoTier5: tier5Winners === 0 ? rolloverOut > 0 : rolloverOut === 0,
+      rolloverCarriedToNextMonth: nextPool ? rolloverOut === rolloverInNext : null,
+    },
+    prizePool: prizePool || null,
+    rollover: {
+      rolloverOut,
+      nextMonth: nextDraw?.draw_month || null,
+      rolloverInNext: nextPool ? rolloverInNext : null,
+    },
+  });
 });
 
 drawsRouter.post("/simulate", requireAuth, requireAdmin, async (req, res, next) => {
@@ -249,14 +429,10 @@ drawsRouter.post("/winners/:winnerId/proof", requireAuth, async (req, res) => {
     return res.status(500).json({ error: "Supabase is not configured" });
   }
 
-  const proofUrl = String(req.body?.proofUrl || "").trim();
+  const proofPath = String(req.body?.proofPath || "").trim();
 
-  if (!proofUrl) {
-    return res.status(400).json({ error: "proofUrl is required" });
-  }
-
-  if (!isValidWinnerProofUrl(proofUrl)) {
-    return res.status(400).json({ error: "proofUrl must be a valid Supabase winner-proofs URL" });
+  if (!proofPath) {
+    return res.status(400).json({ error: "proofPath is required" });
   }
 
   const { data: winner, error: winnerError } = await db
@@ -273,10 +449,14 @@ drawsRouter.post("/winners/:winnerId/proof", requireAuth, async (req, res) => {
     return res.status(403).json({ error: "You can only upload proof for your own winning" });
   }
 
+  if (!isValidProofPathForWinner(proofPath, req.user.id, req.params.winnerId)) {
+    return res.status(400).json({ error: "proofPath is not valid for this winner" });
+  }
+
   const { data, error } = await db
     .from("winners")
     .update({
-      proof_url: proofUrl,
+      proof_url: proofPath,
       verification_status: "pending",
     })
     .eq("id", req.params.winnerId)
@@ -287,7 +467,9 @@ drawsRouter.post("/winners/:winnerId/proof", requireAuth, async (req, res) => {
     return res.status(500).json({ error: error.message });
   }
 
-  return res.status(200).json({ message: "Proof uploaded", winner: data });
+  const winnersWithUrls = await attachProofAccessUrls([data]);
+
+  return res.status(200).json({ message: "Proof uploaded", winner: winnersWithUrls[0] || data });
 });
 
 drawsRouter.patch("/winners/:winnerId/review", requireAuth, requireAdmin, async (req, res) => {

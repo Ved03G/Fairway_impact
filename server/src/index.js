@@ -3,6 +3,7 @@ import express from "express";
 import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { notFoundHandler } from "./middleware/notFound.js";
+import adminRouter from "./routes/admin.routes.js";
 import authRouter from "./routes/auth.routes.js";
 import charitiesRouter from "./routes/charities.routes.js";
 import drawsRouter from "./routes/draws.routes.js";
@@ -25,6 +26,7 @@ app.use("/api/stripe/webhook", express.raw({ type: "application/json" }));
 app.use(express.json());
 
 app.use("/api", healthRouter);
+app.use("/api/admin", adminRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/charities", charitiesRouter);
 app.use("/api/draws", drawsRouter);
