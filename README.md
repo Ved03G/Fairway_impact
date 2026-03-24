@@ -6,3 +6,18 @@ Monorepo for a full-stack training project:
 
 ## Day-1 Build Goal
 Deliver an MVP that satisfies the PRD with incremental, traceable git commits.
+
+## Run Locally
+1. Install dependencies:
+	- `npm install`
+2. Configure environment files:
+	- copy `client/.env.example` to `client/.env`
+	- copy `server/.env.example` to `server/.env`
+3. Start client and server together:
+	- `npm run dev`
+
+## Current Progress Slice
+- Express API has modular routing and middleware.
+- Supabase-ready auth middleware validates bearer tokens on backend.
+- Frontend uses React Router with protected routes for dashboard/admin pages.
+- Login/signup page is wired to Supabase auth client.
