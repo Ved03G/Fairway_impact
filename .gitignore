@@ -1,10 +1,40 @@
 node_modules/
+
+# Environment and secrets
 .env
 .env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+
+# Supabase local artifacts
+.supabase/
+supabase/.temp/
+
+# Build outputs and caches
 dist/
 build/
 coverage/
-.vscode/
-.DS_Store
+.cache/
+.parcel-cache/
+.turbo/
+
+# Logs and runtime temp
 *.log
+logs/
+tmp/
+temp/
+
+# Python local environment
 .venv/
+__pycache__/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
