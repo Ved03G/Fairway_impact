@@ -6,6 +6,7 @@ import { notFoundHandler } from "./middleware/notFound.js";
 import authRouter from "./routes/auth.routes.js";
 import healthRouter from "./routes/health.routes.js";
 import scoresRouter from "./routes/scores.routes.js";
+import stripeRouter from "./routes/stripe.routes.js";
 
 const app = express();
 
@@ -16,11 +17,14 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization"],
   }),
 );
+
+app.use("/api/stripe/webhook", express.raw({ type: "application/json" }));
 app.use(express.json());
 
 app.use("/api", healthRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/scores", scoresRouter);
+app.use("/api/stripe", stripeRouter);
 app.use(notFoundHandler);
 app.use(errorHandler);
 

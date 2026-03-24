@@ -26,3 +26,17 @@ Deliver an MVP that satisfies the PRD with incremental, traceable git commits.
 - SQL files are in the `supabase/sql` folder.
 - Execute `schema.sql` first, then `seed.sql` from Supabase SQL Editor.
 - Full notes are in `supabase/README.md`.
+
+## Stripe Skeleton (Checkout + Webhook)
+- Backend routes:
+	- `POST /api/stripe/checkout-session` (auth required)
+	- `POST /api/stripe/webhook` (Stripe signed events)
+	- `GET /api/stripe/config`
+- Required server env values:
+	- `STRIPE_SECRET_KEY`
+	- `STRIPE_WEBHOOK_SECRET`
+	- `STRIPE_PRICE_MONTHLY`
+	- `STRIPE_PRICE_YEARLY`
+	- `APP_BASE_URL`
+- For local webhook testing:
+	- `stripe listen --forward-to localhost:4000/api/stripe/webhook`
