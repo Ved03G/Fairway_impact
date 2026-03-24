@@ -142,6 +142,86 @@ charitiesRouter.post("/preference", requireAuth, async (req, res) => {
   });
 });
 
+charitiesRouter.post("/:id/donate", requireAuth, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const amount = Number(req.body?.amount);
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({ error: "amount must be a positive number" });
+  }
+
+  const amountCents = Math.round(amount * 100);
+  const note = req.body?.note ? String(req.body.note).trim() : null;
+
+  const profileResult = await ensureProfileForUser(req.user);
+
+  if (!profileResult.ok) {
+    return res.status(500).json({ error: `Unable to ensure user profile: ${profileResult.reason}` });
+  }
+
+  const { data: charity, error: charityError } = await db
+    .from("charities")
+    .select("id,name")
+    .eq("id", req.params.id)
+    .eq("is_active", true)
+    .single();
+
+  if (charityError || !charity) {
+    return res.status(404).json({ error: "Charity not found" });
+  }
+
+  const { data, error } = await db
+    .from("independent_donations")
+    .insert({
+      user_id: req.user.id,
+      charity_id: charity.id,
+      amount_cents: amountCents,
+      currency: "usd",
+      note,
+      donated_at: new Date().toISOString(),
+    })
+    .select("id,user_id,charity_id,amount_cents,currency,note,donated_at")
+    .single();
+
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  return res.status(201).json({
+    message: "Donation recorded",
+    donation: data,
+  });
+});
+
+charitiesRouter.get("/donations/me", requireAuth, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const { data, error } = await db
+    .from("independent_donations")
+    .select("id,amount_cents,currency,note,donated_at,charities(id,name,slug)")
+    .eq("user_id", req.user.id)
+    .order("donated_at", { ascending: false })
+    .limit(20);
+
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  return res.status(200).json({
+    count: data.length,
+    items: data,
+  });
+});
+
 charitiesRouter.get("/:id", async (req, res) => {
   const db = getDbClient();
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { apiPost } from "../lib/api";
 
@@ -46,6 +46,15 @@ export default function HomePage() {
         <p className="max-w-xl text-lg text-slate-700">
           Subscription-powered play with transparent charity impact and draw rewards.
         </p>
+
+        <div className="mt-3 flex flex-wrap gap-3">
+          <Link to="/charities" className="text-sm font-semibold text-(--ocean)">
+            Explore charities
+          </Link>
+          <Link to="/dashboard" className="text-sm font-semibold text-(--sage)">
+            Open subscriber dashboard
+          </Link>
+        </div>
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           <button

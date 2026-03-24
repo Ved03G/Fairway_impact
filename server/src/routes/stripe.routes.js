@@ -62,6 +62,12 @@ stripeRouter.post("/checkout-session", requireAuth, async (req, res, next) => {
       mode: "subscription",
       payment_method_types: ["card"],
       line_items: [{ price: priceId, quantity: 1 }],
+      subscription_data: {
+        metadata: {
+          userId: req.user.id,
+          planType,
+        },
+      },
       customer_email: req.user.email,
       success_url: `${env.appBaseUrl}/dashboard?checkout=success`,
       cancel_url: `${env.appBaseUrl}/?checkout=cancel`,
@@ -77,31 +83,6 @@ stripeRouter.post("/checkout-session", requireAuth, async (req, res, next) => {
       checkoutUrl: session.url,
       sessionId: session.id,
     });
-  } catch (error) {
-    return next(error);
-  }
-});
-
-stripeRouter.post("/customer-portal", requireAuth, async (req, res, next) => {
-  try {
-    const stripe = getStripeClient();
-
-    if (!stripe) {
-      return res.status(500).json({ error: "Stripe is not configured" });
-    }
-
-    const customerId = req.body?.customerId;
-
-    if (!customerId) {
-      return res.status(400).json({ error: "customerId is required" });
-    }
-
-    const portalSession = await stripe.billingPortal.sessions.create({
-      customer: customerId,
-      return_url: `${env.appBaseUrl}/dashboard`,
-    });
-
-    return res.status(200).json({ url: portalSession.url });
   } catch (error) {
     return next(error);
   }

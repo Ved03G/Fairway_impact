@@ -8,6 +8,7 @@ import charitiesRouter from "./routes/charities.routes.js";
 import healthRouter from "./routes/health.routes.js";
 import scoresRouter from "./routes/scores.routes.js";
 import stripeRouter from "./routes/stripe.routes.js";
+import subscriptionsRouter from "./routes/subscriptions.routes.js";
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/charities", charitiesRouter);
 app.use("/api/scores", scoresRouter);
 app.use("/api/stripe", stripeRouter);
+app.use("/api/subscriptions", subscriptionsRouter);
 app.use(notFoundHandler);
 app.use(errorHandler);
 

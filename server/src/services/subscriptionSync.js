@@ -1,4 +1,5 @@
 import { getSupabaseAdminClient } from "../config/supabase.js";
+import { env } from "../config/env.js";
 
 function toCents(amountTotal) {
   return Number.isFinite(amountTotal) ? amountTotal : 0;
@@ -21,18 +22,43 @@ export async function syncSubscriptionFromStripe({
 }) {
   const admin = getSupabaseAdminClient();
 
-  if (!admin || !userId) {
-    return { synced: false, reason: "missing-admin-client-or-user-id" };
+  if (!admin) {
+    return { synced: false, reason: "missing-admin-client" };
   }
 
   const priceId = stripeSubscription?.items?.data?.[0]?.price?.id;
   const amount = stripeSubscription?.items?.data?.[0]?.price?.unit_amount;
 
+  let resolvedUserId = userId;
+
+  if (!resolvedUserId && stripeCustomerId) {
+    const { data: existing } = await admin
+      .from("subscriptions")
+      .select("user_id")
+      .eq("stripe_customer_id", stripeCustomerId)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    resolvedUserId = existing?.user_id || null;
+  }
+
+  if (!resolvedUserId) {
+    return { synced: false, reason: "missing-user-id-after-resolution", priceId };
+  }
+
+  const inferredPlanType =
+    priceId === env.stripePriceYearly
+      ? "yearly"
+      : priceId === env.stripePriceMonthly
+        ? "monthly"
+        : fallbackPlanType || "monthly";
+
   const payload = {
-    user_id: userId,
+    user_id: resolvedUserId,
     stripe_customer_id: stripeCustomerId || null,
     stripe_subscription_id: stripeSubscription?.id || null,
-    plan_type: fallbackPlanType || "monthly",
+    plan_type: inferredPlanType,
     status: stripeSubscription?.status || "inactive",
     amount_cents: toCents(amount ?? checkoutAmountCents),
     currency: stripeSubscription?.currency || "usd",

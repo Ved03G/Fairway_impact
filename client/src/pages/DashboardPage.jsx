@@ -5,6 +5,7 @@ import { apiGet, apiPost } from "../lib/api";
 export default function DashboardPage() {
   const { session, user } = useAuth();
   const [profile, setProfile] = useState(null);
+  const [subscription, setSubscription] = useState(null);
   const [scores, setScores] = useState([]);
   const [charities, setCharities] = useState([]);
   const [selectedCharityId, setSelectedCharityId] = useState("");
@@ -15,6 +16,7 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [savingPreference, setSavingPreference] = useState(false);
+  const [subscriptionBusy, setSubscriptionBusy] = useState(false);
 
   useEffect(() => {
     const token = session?.access_token;
@@ -25,12 +27,14 @@ export default function DashboardPage() {
 
     Promise.all([
       apiGet("/api/auth/me", token),
+      apiGet("/api/subscriptions/me", token),
       apiGet("/api/scores", token),
       apiGet("/api/charities", token),
       apiGet("/api/charities/preference/me", token),
     ])
-      .then(([profilePayload, scorePayload, charitiesPayload, preferencePayload]) => {
+      .then(([profilePayload, subscriptionPayload, scorePayload, charitiesPayload, preferencePayload]) => {
         setProfile(profilePayload.user);
+        setSubscription(subscriptionPayload.subscription || null);
         setScores(scorePayload.items || []);
 
         const charityItems = charitiesPayload.items || [];
@@ -47,6 +51,47 @@ export default function DashboardPage() {
       })
       .catch((err) => setError(err.message));
   }, [session]);
+
+  async function openBillingPortal() {
+    if (!session?.access_token) {
+      return;
+    }
+
+    setSubscriptionBusy(true);
+    setError("");
+
+    try {
+      const payload = await apiPost("/api/subscriptions/portal-session", session.access_token, {});
+
+      if (!payload.url) {
+        throw new Error("Portal URL missing");
+      }
+
+      window.location.href = payload.url;
+    } catch (err) {
+      setError(err.message);
+      setSubscriptionBusy(false);
+    }
+  }
+
+  async function updateCancellation(action) {
+    if (!session?.access_token) {
+      return;
+    }
+
+    setSubscriptionBusy(true);
+    setError("");
+
+    try {
+      await apiPost(`/api/subscriptions/${action}`, session.access_token, {});
+      const refreshed = await apiGet("/api/subscriptions/me", session.access_token);
+      setSubscription(refreshed.subscription || null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubscriptionBusy(false);
+    }
+  }
 
   async function submitScore(event) {
     event.preventDefault();
@@ -108,6 +153,59 @@ export default function DashboardPage() {
       <div className="rounded-2xl border border-black/10 bg-white/70 p-6">
         <p className="text-sm text-slate-500">Logged in as</p>
         <p className="mt-1 text-lg font-semibold text-slate-900">{user?.email}</p>
+      </div>
+
+      <div className="rounded-2xl border border-black/10 bg-white/70 p-6">
+        <h2 className="text-xl font-bold text-(--ink)">Subscription Status</h2>
+        {subscription ? (
+          <div className="mt-3 grid gap-2">
+            <p className="text-sm text-slate-700">
+              Plan: <span className="font-semibold uppercase">{subscription.plan_type}</span>
+            </p>
+            <p className="text-sm text-slate-700">
+              Status: <span className="font-semibold uppercase">{subscription.status}</span>
+            </p>
+            <p className="text-sm text-slate-700">
+              Renewal: {subscription.current_period_end ? new Date(subscription.current_period_end).toLocaleString() : "N/A"}
+            </p>
+            <p className="text-sm text-slate-700">
+              Cancel at period end: {subscription.cancel_at_period_end ? "Yes" : "No"}
+            </p>
+
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={openBillingPortal}
+                disabled={subscriptionBusy}
+                className="rounded-xl bg-(--ocean) px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                Manage billing
+              </button>
+
+              {!subscription.cancel_at_period_end ? (
+                <button
+                  type="button"
+                  onClick={() => updateCancellation("cancel")}
+                  disabled={subscriptionBusy}
+                  className="rounded-xl bg-red-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                >
+                  Cancel at period end
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => updateCancellation("resume")}
+                  disabled={subscriptionBusy}
+                  className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                >
+                  Resume renewal
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-slate-600">No subscription synced yet. Complete checkout to activate.</p>
+        )}
       </div>
       <div className="rounded-2xl border border-black/10 bg-white/70 p-6">
         <p className="text-sm text-slate-500">Backend Session Check</p>

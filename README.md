@@ -22,6 +22,9 @@ Deliver an MVP that satisfies the PRD with incremental, traceable git commits.
 - Frontend uses React Router with protected routes for dashboard/admin pages.
 - Login/signup page is wired to Supabase auth client.
 - Charity selection and contribution preference are available in subscriber dashboard.
+- Public charity directory and charity profile pages are available.
+- Independent donation records can be submitted and viewed by signed-in users.
+- Subscription dashboard now includes status, portal handoff, and cancel/resume controls.
 
 ## Supabase Database
 - SQL files are in the `supabase/sql` folder.
