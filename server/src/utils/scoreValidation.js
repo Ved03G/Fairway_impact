@@ -10,6 +10,13 @@ export function validateScorePayload(payload) {
     return { ok: false, error: "playedAt must be a valid date" };
   }
 
+  const normalizedDate = new Date(playedAt).toISOString().slice(0, 10);
+  const todayUtc = new Date().toISOString().slice(0, 10);
+
+  if (normalizedDate > todayUtc) {
+    return { ok: false, error: "playedAt cannot be in the future" };
+  }
+
   return {
     ok: true,
     value: {

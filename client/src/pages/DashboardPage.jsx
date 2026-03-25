@@ -41,6 +41,7 @@ export default function DashboardPage() {
   const [score, setScore] = useState("");
   const [playedAt, setPlayedAt] = useState("");
   const [error, setError] = useState("");
+  const [scoreMessage, setScoreMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [savingPreference, setSavingPreference] = useState(false);
   const [subscriptionBusy, setSubscriptionBusy] = useState(false);
@@ -51,6 +52,7 @@ export default function DashboardPage() {
   const [editScoreValue, setEditScoreValue] = useState("");
   const [editPlayedAt, setEditPlayedAt] = useState("");
   const [scoreActionBusyId, setScoreActionBusyId] = useState("");
+  const todayDate = new Date().toISOString().slice(0, 10);
 
   useEffect(() => {
     const token = session?.access_token;
@@ -145,6 +147,7 @@ export default function DashboardPage() {
 
     setBusy(true);
     setError("");
+    setScoreMessage("");
 
     try {
       const payload = await apiPost("/api/scores", session.access_token, {
@@ -155,6 +158,7 @@ export default function DashboardPage() {
       setScores(payload.items || []);
       setScore("");
       setPlayedAt("");
+      setScoreMessage("Score added");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -195,6 +199,7 @@ export default function DashboardPage() {
     setEditScoreValue(String(item.score || ""));
     setEditPlayedAt(String(item.playedAt || "").slice(0, 10));
     setError("");
+    setScoreMessage("");
   }
 
   function cancelScoreEdit() {
@@ -215,6 +220,7 @@ export default function DashboardPage() {
 
     setScoreActionBusyId(scoreId);
     setError("");
+    setScoreMessage("");
 
     try {
       const payload = await apiPatch(`/api/scores/${scoreId}`, session.access_token, {
@@ -224,6 +230,7 @@ export default function DashboardPage() {
 
       setScores(payload.items || []);
       cancelScoreEdit();
+      setScoreMessage("Score updated");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -248,6 +255,7 @@ export default function DashboardPage() {
 
     setScoreActionBusyId(scoreId);
     setError("");
+    setScoreMessage("");
 
     try {
       const payload = await apiDelete(`/api/scores/${scoreId}`, session.access_token);
@@ -256,6 +264,7 @@ export default function DashboardPage() {
       if (editingScoreId === scoreId) {
         cancelScoreEdit();
       }
+      setScoreMessage("Score deleted");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -396,6 +405,7 @@ export default function DashboardPage() {
         </header>
 
         {error ? <p className="text-sm font-semibold text-red-700">{error}</p> : null}
+        {scoreMessage ? <p className="text-sm font-semibold text-emerald-700">{scoreMessage}</p> : null}
         {preferenceMessage ? <p className="text-sm font-semibold text-emerald-700">{preferenceMessage}</p> : null}
 
         {!hasActiveSubscription ? (
@@ -504,6 +514,7 @@ export default function DashboardPage() {
                     value={playedAt}
                     onChange={(e) => setPlayedAt(e.target.value)}
                     disabled={!hasActiveSubscription}
+                    max={todayDate}
                     className="h-16 w-full rounded-xl bg-surface-container-lowest px-6 text-sm font-bold focus:ring-2 focus:ring-primary"
                   />
                 </div>
@@ -563,6 +574,7 @@ export default function DashboardPage() {
                             type="date"
                             value={editPlayedAt}
                             onChange={(event) => setEditPlayedAt(event.target.value)}
+                            max={todayDate}
                             className="h-10 rounded-lg bg-surface-container-low px-3 text-xs font-semibold"
                           />
                         </div>
@@ -570,7 +582,7 @@ export default function DashboardPage() {
                           <button
                             type="button"
                             onClick={() => updateScore(item.id)}
-                            disabled={scoreActionBusyId === item.id}
+                            disabled={scoreActionBusyId === item.id || !hasActiveSubscription}
                             className="rounded-md bg-primary px-3 py-2 text-[10px] font-bold uppercase text-white disabled:opacity-50"
                           >
                             Save

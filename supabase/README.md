@@ -6,6 +6,15 @@
 3. Run `supabase/sql/seed.sql`.
 4. Run `supabase/sql/storage.sql`.
 
+### Existing DB Hardening (Recommended)
+- If your project database already has live data from earlier iterations, run:
+	- `supabase/sql/score_hardening.sql`
+- This script:
+	- trims each user to latest 5 score rows,
+	- removes invalid historical score rows,
+	- enforces DB-level score constraints,
+	- reinstalls latest-5 insert trigger safely.
+
 ## What This Covers
 - Auth-linked user profiles and role model (subscriber/admin)
 - Stripe-ready subscription records
