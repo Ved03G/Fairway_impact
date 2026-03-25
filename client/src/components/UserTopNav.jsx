@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import BrandLogo from "./BrandLogo";
 import { signOut, useAuth } from "../context/AuthContext";
 
 function navItemClass(active) {
@@ -17,8 +18,8 @@ export default function UserTopNav({ active = "" }) {
   return (
     <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.78)] shadow-xl shadow-black/5 backdrop-blur-md">
       <div className="mx-auto flex h-20 w-full max-w-400 items-center justify-between px-6 md:px-8">
-        <Link to="/" className="font-headline text-2xl font-black tracking-tight text-on-surface">
-          Fairway Impact
+        <Link to="/" className="transition-transform hover:scale-[1.01]">
+          <BrandLogo compact />
         </Link>
 
         <div className="hidden items-center gap-4 md:flex">

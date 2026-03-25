@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import BrandLogo from "../components/BrandLogo";
 import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
 import { formatInrFromCents } from "../lib/currency";
@@ -153,8 +154,8 @@ export default function CharityDetailPage() {
     <>
       <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.7)] shadow-xl shadow-black/5 backdrop-blur-md">
         <div className="mx-auto flex h-20 w-full max-w-400 items-center justify-between px-6 md:px-8">
-          <Link to="/" className="font-headline text-2xl font-black tracking-tight text-on-surface">
-            Fairway Impact
+          <Link to="/" className="transition-transform hover:scale-[1.01]">
+            <BrandLogo compact />
           </Link>
           <div className="hidden items-center gap-8 md:flex">
             {user ? (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import BrandLogo from "../components/BrandLogo";
 import { signInWithPassword, signOut, signUpWithPassword, useAuth } from "../context/AuthContext";
 import { apiGet } from "../lib/api";
 import { formatInrFromCents } from "../lib/currency";
@@ -214,8 +215,8 @@ export default function LoginPage() {
     <main className="min-h-screen bg-[#f3f4f7]">
       <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.7)] shadow-xl shadow-black/5 backdrop-blur-md">
         <div className="mx-auto flex h-20 w-full max-w-400 items-center justify-between px-6 md:px-8">
-          <Link to="/" className="font-headline text-2xl font-black tracking-tight text-on-surface">
-            Fairway Impact
+          <Link to="/" className="transition-transform hover:scale-[1.01]">
+            <BrandLogo compact />
           </Link>
           <div className="hidden items-center gap-8 md:flex">
             <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" to="/#home">
@@ -253,7 +254,7 @@ export default function LoginPage() {
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.18)_0%,transparent_45%)]" />
 
           <div className="relative z-10 space-y-8">
-            <p className="font-label text-3xl font-black tracking-tight">FAIRWAY IMPACT</p>
+            <BrandLogo light />
 
             <div className="space-y-5">
               <h1 className="max-w-lg font-headline text-7xl font-black leading-[0.95] tracking-tight">

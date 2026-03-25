@@ -28,7 +28,7 @@ values
   'Greens for Good Health',
   'greens-for-good-health',
   'Funds mobile health screenings and chronic care support programs in local communities.',
-  'https://images.unsplash.com/photo-1571019613914-85f342c55f4f',
+  'https://images.unsplash.com/photo-1584515933487-779824d29309',
   'https://example.org/greens-for-good-health',
   'Leeds, UK',
   '[{"title":"Wellness Open Fundraiser","date":"2026-06-21"}]'::jsonb,

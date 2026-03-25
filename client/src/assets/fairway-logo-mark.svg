@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Fairway Impact mark">
+  <defs>
+    <linearGradient id="flagGradient" x1="10" y1="6" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0A66E8"/>
+      <stop offset="1" stop-color="#12A56B"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="#F2F7FF"/>
+  <path d="M18 45c3-8 8-12 15-12 6 0 11 4 13 12" fill="none" stroke="#12A56B" stroke-width="5" stroke-linecap="round"/>
+  <path d="M23 13v30" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
+  <path d="M25 14h19l-6 8 6 8H25z" fill="url(#flagGradient)"/>
+  <circle cx="41" cy="45" r="5" fill="#0A66E8"/>
+  <circle cx="41" cy="45" r="2" fill="#ffffff"/>
+</svg>

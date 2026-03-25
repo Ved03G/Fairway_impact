@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import BrandLogo from "../components/BrandLogo";
 import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
 import { formatInr, formatInrFromCents } from "../lib/currency";
@@ -113,8 +114,8 @@ export default function HomePage() {
     <>
       <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.7)] shadow-xl shadow-black/5 backdrop-blur-md">
         <div className="mx-auto flex h-20 w-full max-w-400 items-center justify-between px-6 md:px-8">
-          <Link to="/" className="font-headline text-2xl font-black tracking-tight text-on-surface">
-            Fairway Impact
+          <Link to="/" className="transition-transform hover:scale-[1.01]">
+            <BrandLogo compact />
           </Link>
           <div className="hidden items-center gap-8 md:flex">
             <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" href="#home">
@@ -270,6 +271,11 @@ export default function HomePage() {
                         src={homepageCharityImage(charity, index)}
                         alt={charity.name}
                         className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        onError={(event) => {
+                          const next = homepageCharityFallbackImages[(index + 1) % homepageCharityFallbackImages.length];
+                          event.currentTarget.onerror = null;
+                          event.currentTarget.src = next;
+                        }}
                       />
                       <div className="absolute inset-0 bg-linear-to-t from-black/40 via-transparent to-transparent" />
                     </div>
