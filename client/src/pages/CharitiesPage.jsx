@@ -7,6 +7,7 @@ import { apiGet, apiPost } from "../lib/api";
 export default function CharitiesPage() {
   const navigate = useNavigate();
   const { session } = useAuth();
+  const canAccessProfiles = Boolean(session?.access_token);
   const [searchParams, setSearchParams] = useSearchParams();
   const [charities, setCharities] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -527,7 +528,7 @@ export default function CharitiesPage() {
                     sourceIndex % 2 === 0 ? "md:-translate-y-5" : "md:translate-y-10"
                   }`}
                 >
-                  <Link to={`/charities/${charity.id}`} className="block overflow-hidden rounded-xl shadow-[0_24px_50px_-30px_rgba(26,28,30,0.45)] transition-transform duration-500 group-hover:-translate-y-1">
+                  <Link to={canAccessProfiles ? `/charities/${charity.id}` : "/login"} className="block overflow-hidden rounded-xl shadow-[0_24px_50px_-30px_rgba(26,28,30,0.45)] transition-transform duration-500 group-hover:-translate-y-1">
                     <div className="relative h-105">
                       <img
                         className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
@@ -547,7 +548,7 @@ export default function CharitiesPage() {
                         <h3 className="mt-4 font-headline text-2xl font-bold">{charity.name}</h3>
                         <p className="mt-2 line-clamp-2 text-sm text-white/85">{charity.description || "Verified charity partner."}</p>
                         <span className="mt-5 inline-flex items-center gap-2 text-sm font-bold">
-                          View Profile
+                          {canAccessProfiles ? "View Profile" : "Login to View Profile"}
                           <span className="material-symbols-outlined text-base">arrow_forward</span>
                         </span>
                       </div>
@@ -633,10 +634,10 @@ export default function CharitiesPage() {
                       </button>
 
                       <Link
-                        to={`/charities/${charity.id}`}
+                        to={canAccessProfiles ? `/charities/${charity.id}` : "/login"}
                         className="rounded-xl border border-[rgba(195,197,217,0.5)] px-5 py-2 text-sm font-semibold text-on-surface transition-colors hover:border-primary hover:text-primary"
                       >
-                        View
+                        {canAccessProfiles ? "View" : "Login"}
                       </Link>
                     </div>
                   </div>

@@ -157,12 +157,16 @@ export default function CharityDetailPage() {
             Fairway Impact
           </Link>
           <div className="hidden items-center gap-8 md:flex">
-            <Link to="/dashboard" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
-              Dashboard
-            </Link>
-            <Link to="/draws" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
-              Draws
-            </Link>
+            {user ? (
+              <>
+                <Link to="/dashboard" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
+                  Dashboard
+                </Link>
+                <Link to="/draws" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
+                  Draws
+                </Link>
+              </>
+            ) : null}
             <Link to="/charities" className="border-b-2 border-primary font-headline text-lg font-bold tracking-tight text-primary">
               Charity
             </Link>
@@ -172,12 +176,12 @@ export default function CharityDetailPage() {
           </div>
           <div className="flex items-center gap-3">
             {user ? (
-              <Link to="/dashboard" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary">
+              <Link to="/profile" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary">
                 Profile
               </Link>
             ) : (
-              <Link to="/login" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary">
-                Profile
+              <Link to="/login" className="font-headline text-lg font-bold tracking-tight text-primary transition-colors hover:text-primary">
+                Login
               </Link>
             )}
           </div>

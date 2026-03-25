@@ -13,6 +13,10 @@ export default function HomePage() {
   const [selectedPrizeTier, setSelectedPrizeTier] = useState(4);
   const [latestPublicDraw, setLatestPublicDraw] = useState(null);
   const [latestPublicPrizePool, setLatestPublicPrizePool] = useState(null);
+  const [planPricing, setPlanPricing] = useState({
+    monthly: null,
+    yearly: null,
+  });
 
   useEffect(() => {
     apiGet("/api/charities")
@@ -32,16 +36,53 @@ export default function HomePage() {
       });
   }, []);
 
+  useEffect(() => {
+    apiGet("/api/stripe/config")
+      .then((payload) => {
+        setPlanPricing({
+          monthly: payload?.plans?.monthly || null,
+          yearly: payload?.plans?.yearly || null,
+        });
+      })
+      .catch(() => {
+        setPlanPricing({ monthly: null, yearly: null });
+      });
+  }, []);
+
   const publicPoolCents = Number(latestPublicPrizePool?.subscription_pool_cents || 0);
   const publicJackpotCents = Number(latestPublicPrizePool?.tier_5_cents || 0) + Number(latestPublicPrizePool?.rollover_in_cents || 0);
+  const monthlyPlanCents = Number(planPricing.monthly?.unitAmountCents || 0);
+  const yearlyPlanCents = Number(planPricing.yearly?.unitAmountCents || 0);
+  const monthlyPlanDisplay = monthlyPlanCents > 0
+    ? formatInrFromCents(monthlyPlanCents, { maximumFractionDigits: 0 })
+    : formatInr(20, { maximumFractionDigits: 0 });
+  const yearlyPlanDisplay = yearlyPlanCents > 0
+    ? formatInrFromCents(yearlyPlanCents, { maximumFractionDigits: 0 })
+    : formatInr(180, { maximumFractionDigits: 0 });
+  const savingsCents = monthlyPlanCents > 0 && yearlyPlanCents > 0
+    ? Math.max((monthlyPlanCents * 12) - yearlyPlanCents, 0)
+    : 0;
 
-  const spotlightCharity = useMemo(() => {
-    if (charities.length === 0) {
-      return null;
+  const homepageCharities = useMemo(() => {
+    const featured = charities.filter((item) => item.is_featured);
+    const remainder = charities.filter((item) => !item.is_featured);
+    return [...featured, ...remainder].slice(0, 3);
+  }, [charities]);
+
+  const homepageCharityFallbackImages = [
+    "https://images.unsplash.com/photo-1509099836639-18ba1795216d?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1469571486292-b53601020f1f?auto=format&fit=crop&w=1200&q=80",
+  ];
+
+  function homepageCharityImage(charity, index) {
+    if (charity?.image_url) {
+      const separator = charity.image_url.includes("?") ? "&" : "?";
+      return `${charity.image_url}${separator}auto=format&fit=crop&w=1200&q=80`;
     }
 
-    return charities.find((item) => item.is_featured) || charities[0];
-  }, [charities]);
+    return homepageCharityFallbackImages[index % homepageCharityFallbackImages.length];
+  }
 
   async function subscribe(planType) {
     if (!session?.access_token) {
@@ -176,7 +217,7 @@ export default function HomePage() {
                   icon: "volunteer_activism",
                   step: "03",
                   title: "Charity",
-                  text: "Watch the real-world results. We curate top-tier charities where every dollar is visible.",
+                  text: "Watch the real-world results. We curate top-tier charities where every rupee is visible.",
                 },
                 {
                   icon: "emoji_events",
@@ -206,47 +247,66 @@ export default function HomePage() {
         </section>
 
         <section className="overflow-hidden px-6 py-32 md:px-8" id="charity">
-          <div className="mx-auto flex max-w-400 flex-col items-center gap-20 lg:flex-row">
-            <div className="relative w-full lg:w-1/2">
-              <div className="aspect-4/5 overflow-hidden rounded-xl shadow-2xl shadow-black/10">
-                <img
-                  className="h-full w-full object-cover"
-                  alt="Community volunteers working together"
-                  src={
-                    spotlightCharity?.image_url ||
-                    "https://lh3.googleusercontent.com/aida-public/AB6AXuASvsYTebupzZunbep36ZxR07xJ-9hMu5V5aFf8CbTzS39O_AWLv5wbhBun6qQaBlKfWvABa67916zWLfFLBSROK9TppO8w72Yh9aYo74mYJYIOJDIadsBWjfomzrEtjath3nZDKEVdN8iEGPRokkpx0qmboIux-4uzgBd1eVg0KCaZarU4aapJrvOEcvo-FKmpCuc2rlOuZfjmj8gPz2HUONLU8P8hmTx5YXYaaP_2Nnp7Ngh9I9unVcJJiod3P5WPNXgA9EPSS-s"
-                  }
-                />
+          <div className="mx-auto max-w-400">
+            <div className="mb-12 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+              <div>
+                <span className="font-label text-sm font-bold uppercase tracking-[0.2em] text-primary">Charities</span>
+                <h2 className="mt-3 font-headline text-5xl font-black tracking-tight">Charities</h2>
               </div>
-              <div className="absolute -bottom-10 -right-10 hidden max-w-xs rounded-xl bg-surface-container-lowest p-8 shadow-xl shadow-black/10 md:block">
-                <p className="mb-2 font-headline font-bold text-tertiary">Total Impact to Date</p>
-                <p className="font-headline text-4xl font-black text-on-surface">₹2.4M</p>
-                <p className="mt-2 text-sm text-on-surface-variant">
-                  Delivered to local projects through memberships and independent donations.
-                </p>
-              </div>
+              <p className="max-w-xl text-sm leading-relaxed text-on-surface-variant md:text-base">
+                Scroll horizontally to preview active partners and open their full profile.
+              </p>
             </div>
 
-            <div className="w-full space-y-10 lg:w-1/2">
-              <div className="space-y-6">
-                <span className="font-label text-sm font-bold uppercase tracking-widest text-primary">Monthly Spotlight</span>
-                <h2 className="font-headline text-5xl font-black leading-tight tracking-tight md:text-6xl">
-                  {spotlightCharity?.name || "Elevating Local Communities"}
-                </h2>
-                <p className="text-xl leading-relaxed text-on-surface-variant">
-                  {spotlightCharity?.description ||
-                    "This month, we are focusing our resources on high-transparency local projects that create measurable change."}
-                </p>
-              </div>
-              <div className="pt-6">
-                <Link
-                  to={spotlightCharity ? `/charities/${spotlightCharity.id}` : "/charities"}
-                  className="group inline-flex items-center gap-4 font-headline text-xl font-bold text-primary"
+            <div className="grid grid-cols-1 gap-7 pb-6 pt-1 md:grid-cols-2 xl:grid-cols-4">
+              {homepageCharities.map((charity, index) => (
+                <article
+                  key={charity.id}
+                  className="group overflow-hidden rounded-2xl border border-[rgba(195,197,217,0.55)] bg-surface-container-lowest shadow-[0_24px_54px_-36px_rgba(26,28,30,0.45)] transition-transform duration-300 hover:-translate-y-1"
                 >
-                  View Profile
-                  <span className="material-symbols-outlined transition-transform group-hover:translate-x-2">arrow_forward</span>
+                  <div className="flex h-full flex-col">
+                    <div className="relative h-56 overflow-hidden">
+                      <img
+                        src={homepageCharityImage(charity, index)}
+                        alt={charity.name}
+                        className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-linear-to-t from-black/40 via-transparent to-transparent" />
+                    </div>
+                    <div className="flex flex-1 flex-col space-y-4 p-6">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-tertiary">{charity.location || "Global"}</p>
+                      <h3 className="font-headline text-2xl font-black leading-tight text-on-surface">{charity.name}</h3>
+                      <p className="line-clamp-3 text-sm leading-relaxed text-on-surface-variant">
+                        {charity.description || "Verified nonprofit partner supporting measurable impact."}
+                      </p>
+                      <Link
+                        to={`/charities/${charity.id}`}
+                        className="mt-auto inline-flex items-center justify-center gap-2 rounded-full border border-primary px-5 py-2.5 text-xs font-black uppercase tracking-wider text-primary transition hover:bg-primary hover:text-on-primary"
+                      >
+                        View Profile
+                        <span className="material-symbols-outlined text-base">arrow_forward</span>
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              ))}
+
+              <article className="flex flex-col justify-between rounded-2xl bg-on-surface p-8 text-white shadow-[0_32px_60px_-34px_rgba(15,20,25,0.65)]">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary-container">Directory Access</p>
+                  <h3 className="mt-5 font-headline text-4xl font-black leading-tight">Explore Every Charity</h3>
+                  <p className="mt-4 text-sm text-white/80">
+                    Browse the full directory, set your preferred charity, and personalize your contribution path.
+                  </p>
+                </div>
+                <Link
+                  to={user ? "/charities" : "/login"}
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-black uppercase tracking-wider text-on-primary transition hover:brightness-110"
+                >
+                  {user ? "Explore All Charities" : "Login to Explore All"}
+                  <span className="material-symbols-outlined text-base">arrow_forward</span>
                 </Link>
-              </div>
+              </article>
             </div>
           </div>
         </section>
@@ -369,7 +429,7 @@ export default function HomePage() {
                 <div className="space-y-2">
                   <h3 className="font-headline text-2xl font-bold">Monthly Impact</h3>
                   <div className="flex items-baseline gap-1">
-                    <span className="font-headline text-5xl font-black text-on-surface">{formatInr(20, { maximumFractionDigits: 0 })}</span>
+                    <span className="font-headline text-5xl font-black text-on-surface">{monthlyPlanDisplay}</span>
                     <span className="font-bold text-on-surface-variant">/mo</span>
                   </div>
                 </div>
@@ -384,7 +444,7 @@ export default function HomePage() {
                   </li>
                   <li className="flex items-center gap-3">
                     <span className="material-symbols-outlined text-xl text-primary">check_circle</span>
-                    <span className="font-medium text-on-surface-variant">Score Tracking & Points</span>
+                    <span className="font-medium text-on-surface-variant">Score Tracking and Points</span>
                   </li>
                 </ul>
                 <button
@@ -398,15 +458,18 @@ export default function HomePage() {
               </div>
 
               <div className="relative space-y-8 overflow-hidden rounded-xl bg-on-surface p-10 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-[rgba(0,62,199,0.24)]">
-                <div className="absolute right-6 top-6 rounded-full bg-primary px-3 py-1 text-[10px] font-black uppercase tracking-tight text-on-primary">
-                  Save ₹60
-                </div>
+                {savingsCents > 0 ? (
+                  <div className="absolute right-6 top-6 rounded-full bg-primary px-3 py-1 text-[10px] font-black uppercase tracking-tight text-on-primary">
+                    Save {formatInrFromCents(savingsCents, { maximumFractionDigits: 0 })}
+                  </div>
+                ) : null}
                 <div className="space-y-2">
                   <h3 className="font-headline text-2xl font-bold text-white">Annual Legacy</h3>
                   <div className="flex items-baseline gap-1 text-white">
-                    <span className="font-headline text-5xl font-black">{formatInr(180, { maximumFractionDigits: 0 })}</span>
+                    <span className="font-headline text-5xl font-black">{yearlyPlanDisplay}</span>
                     <span className="font-bold text-slate-400">/yr</span>
                   </div>
+                  <p className="text-xs font-semibold text-slate-300">Same features as monthly, billed yearly for better value.</p>
                 </div>
                 <ul className="space-y-4 text-slate-300">
                   <li className="flex items-center gap-3">
@@ -415,11 +478,11 @@ export default function HomePage() {
                   </li>
                   <li className="flex items-center gap-3">
                     <span className="material-symbols-outlined text-xl text-primary-container">check_circle</span>
-                    <span className="font-medium">Founding Member Status</span>
+                    <span className="font-medium">Lower Effective Monthly Cost</span>
                   </li>
                   <li className="flex items-center gap-3">
                     <span className="material-symbols-outlined text-xl text-primary-container">check_circle</span>
-                    <span className="font-medium">Exclusive Partner Perks</span>
+                    <span className="font-medium">Single Annual Billing</span>
                   </li>
                 </ul>
                 <button

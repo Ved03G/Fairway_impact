@@ -3,7 +3,7 @@ import AdminRoute from "./components/AdminRoute";
 import AppLayout from "./components/AppLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
-import AdminPage from "./pages/AdminPage";
+import AdminPage from "./pages/admin/AdminPage";
 import CharitiesPage from "./pages/CharitiesPage";
 import CharityDetailPage from "./pages/CharityDetailPage";
 import DashboardPage from "./pages/DashboardPage";
@@ -21,7 +21,14 @@ function App() {
           <Route element={<AppLayout />}>
             <Route path="/" element={<HomePage />} />
             <Route path="/charities" element={<CharitiesPage />} />
-            <Route path="/charities/:id" element={<CharityDetailPage />} />
+            <Route
+              path="/charities/:id"
+              element={
+                <ProtectedRoute>
+                  <CharityDetailPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/login" element={<LoginPage />} />
             <Route
               path="/dashboard"

@@ -33,6 +33,24 @@ function toAmountCents(value) {
   return Math.round(amount * 100);
 }
 
+async function resolvePlanPrice(stripe, priceId) {
+  if (!stripe || !priceId) {
+    return null;
+  }
+
+  try {
+    const price = await stripe.prices.retrieve(priceId);
+    return {
+      id: price.id,
+      currency: String(price.currency || "inr").toLowerCase(),
+      unitAmountCents: Number(price.unit_amount || 0),
+      interval: price.recurring?.interval || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function recordDirectDonationFromCheckoutSession(session) {
   const db = getDbClient();
 
@@ -94,8 +112,9 @@ async function recordDirectDonationFromCheckoutSession(session) {
   return { recorded: true, donationId: data?.id || null };
 }
 
-stripeRouter.get("/config", (_req, res) => {
+stripeRouter.get("/config", async (_req, res) => {
   const missing = [];
+  const stripe = getStripeClient();
 
   if (!env.stripeSecretKey) {
     missing.push("STRIPE_SECRET_KEY");
@@ -110,12 +129,21 @@ stripeRouter.get("/config", (_req, res) => {
     missing.push("STRIPE_PRICE_YEARLY");
   }
 
+  const [monthlyPlan, yearlyPlan] = await Promise.all([
+    resolvePlanPrice(stripe, env.stripePriceMonthly),
+    resolvePlanPrice(stripe, env.stripePriceYearly),
+  ]);
+
   res.status(200).json({
     stripeReady: hasStripeConfig(),
     pricesReady: Boolean(env.stripePriceMonthly && env.stripePriceYearly),
     webhookReady: Boolean(env.stripeWebhookSecret),
     sandboxMode: env.stripeSecretKey.startsWith("sk_test_"),
     missing,
+    plans: {
+      monthly: monthlyPlan,
+      yearly: yearlyPlan,
+    },
   });
 });
 
