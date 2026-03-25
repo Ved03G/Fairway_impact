@@ -139,12 +139,33 @@ stripeRouter.post("/webhook", async (req, res) => {
         break;
       }
       case "invoice.paid":
+        if (event.data.object?.subscription) {
+          const subscription = await stripe.subscriptions.retrieve(event.data.object.subscription);
+          await syncSubscriptionFromStripe({
+            userId: event.data.object?.metadata?.userId,
+            stripeCustomerId: event.data.object?.customer || subscription?.customer,
+            stripeSubscription: subscription,
+            fallbackPlanType: event.data.object?.metadata?.planType,
+          });
+        }
+
         await allocateCharityContributionFromInvoice({
           invoice: event.data.object,
           userId: event.data.object?.metadata?.userId,
         });
         break;
-      case "invoice.payment_failed":
+      case "invoice.payment_failed": {
+        if (event.data.object?.subscription) {
+          const subscription = await stripe.subscriptions.retrieve(event.data.object.subscription);
+          await syncSubscriptionFromStripe({
+            userId: event.data.object?.metadata?.userId,
+            stripeCustomerId: event.data.object?.customer || subscription?.customer,
+            stripeSubscription: subscription,
+            fallbackPlanType: event.data.object?.metadata?.planType,
+          });
+        }
+        break;
+      }
       default:
         break;
     }

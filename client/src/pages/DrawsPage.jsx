@@ -5,6 +5,29 @@ import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
 import { assertSupabaseClient } from "../lib/supabase";
 
+function hasActiveSubscriptionAccess(subscription) {
+  if (!subscription) {
+    return false;
+  }
+
+  const status = String(subscription.status || "").toLowerCase();
+  const isEligibleStatus = status === "active" || status === "trialing";
+  if (!isEligibleStatus) {
+    return false;
+  }
+
+  if (!subscription.current_period_end) {
+    return true;
+  }
+
+  const end = new Date(subscription.current_period_end);
+  if (Number.isNaN(end.getTime())) {
+    return isEligibleStatus;
+  }
+
+  return end.getTime() > Date.now();
+}
+
 const DEFAULT_POOL_CENTS = 24850000;
 
 function formatMoney(cents) {
@@ -244,7 +267,7 @@ export default function DrawsPage() {
   );
 
   async function enterDraw() {
-    const isActive = subscription?.status === "active";
+    const isActive = hasActiveSubscriptionAccess(subscription);
 
     if (!isActive) {
       setMessage("Activate your subscription to participate in the monthly draw.");

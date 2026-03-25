@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { getSupabaseAdminClient, getSupabaseClient } from "../config/supabase.js";
+import { requireActiveSubscription } from "../middleware/requireActiveSubscription.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { ensureProfileForUser } from "../services/userProfileSync.js";
 import { validateScorePayload } from "../utils/scoreValidation.js";
@@ -45,7 +46,7 @@ scoresRouter.get("/", requireAuth, async (req, res) => {
   });
 });
 
-scoresRouter.post("/", requireAuth, async (req, res) => {
+scoresRouter.post("/", requireAuth, requireActiveSubscription, async (req, res) => {
   const db = getDbClient();
 
   if (!db) {
@@ -95,7 +96,7 @@ scoresRouter.post("/", requireAuth, async (req, res) => {
   });
 });
 
-scoresRouter.patch("/:scoreId", requireAuth, async (req, res) => {
+scoresRouter.patch("/:scoreId", requireAuth, requireActiveSubscription, async (req, res) => {
   const db = getDbClient();
 
   if (!db) {
@@ -149,7 +150,7 @@ scoresRouter.patch("/:scoreId", requireAuth, async (req, res) => {
   });
 });
 
-scoresRouter.delete("/:scoreId", requireAuth, async (req, res) => {
+scoresRouter.delete("/:scoreId", requireAuth, requireActiveSubscription, async (req, res) => {
   const db = getDbClient();
 
   if (!db) {

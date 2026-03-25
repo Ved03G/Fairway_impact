@@ -5,6 +5,29 @@ import { useAuth } from "../context/AuthContext";
 import { apiDelete, apiGet, apiPatch, apiPost } from "../lib/api";
 import { assertSupabaseClient } from "../lib/supabase";
 
+function hasActiveSubscriptionAccess(subscription) {
+  if (!subscription) {
+    return false;
+  }
+
+  const status = String(subscription.status || "").toLowerCase();
+  const isEligibleStatus = status === "active" || status === "trialing";
+  if (!isEligibleStatus) {
+    return false;
+  }
+
+  if (!subscription.current_period_end) {
+    return true;
+  }
+
+  const end = new Date(subscription.current_period_end);
+  if (Number.isNaN(end.getTime())) {
+    return isEligibleStatus;
+  }
+
+  return end.getTime() > Date.now();
+}
+
 export default function DashboardPage() {
   const { session, user } = useAuth();
   const [profile, setProfile] = useState(null);
@@ -115,6 +138,11 @@ export default function DashboardPage() {
       return;
     }
 
+    if (!hasActiveSubscriptionAccess(subscription)) {
+      setError("Active subscription required to record scores");
+      return;
+    }
+
     setBusy(true);
     setError("");
 
@@ -180,6 +208,11 @@ export default function DashboardPage() {
       return;
     }
 
+    if (!hasActiveSubscriptionAccess(subscription)) {
+      setError("Active subscription required to edit scores");
+      return;
+    }
+
     setScoreActionBusyId(scoreId);
     setError("");
 
@@ -200,6 +233,11 @@ export default function DashboardPage() {
 
   async function deleteScore(scoreId) {
     if (!session?.access_token) {
+      return;
+    }
+
+    if (!hasActiveSubscriptionAccess(subscription)) {
+      setError("Active subscription required to delete scores");
       return;
     }
 
@@ -295,6 +333,8 @@ export default function DashboardPage() {
     || "Member";
 
   const currentCharity = charities.find((item) => item.id === selectedCharityId) || charities[0] || null;
+  const hasActiveSubscription = hasActiveSubscriptionAccess(subscription);
+  const subscriptionStatus = String(subscription?.status || "inactive").toLowerCase();
   const normalizedContribution = Math.min(100, Math.max(10, Number(contributionPercent || 10)));
   const scoreTotal = scores.reduce((sum, item) => sum + Number(item.score || 0), 0);
   const estimatedImpact = ((Number(subscription?.amount_cents || 0) / 100) * normalizedContribution) / 100 * Math.max(1, scoreTotal / 10);
@@ -357,6 +397,30 @@ export default function DashboardPage() {
 
         {error ? <p className="text-sm font-semibold text-red-700">{error}</p> : null}
         {preferenceMessage ? <p className="text-sm font-semibold text-emerald-700">{preferenceMessage}</p> : null}
+
+        {!hasActiveSubscription ? (
+          <div className="rounded-xl border border-[rgba(186,26,26,0.3)] bg-[rgba(186,26,26,0.08)] px-4 py-4 text-sm text-red-800">
+            <p className="font-semibold">
+              Subscription {subscriptionStatus}. Renew or reactivate to submit and edit scores.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link
+                to="/#subscriptions"
+                className="rounded-lg bg-red-700 px-3 py-2 text-xs font-bold uppercase tracking-widest text-white hover:bg-red-800"
+              >
+                Renew Now
+              </Link>
+              <button
+                type="button"
+                onClick={openBillingPortal}
+                disabled={subscriptionBusy || !subscription?.stripe_customer_id}
+                className="rounded-lg bg-white px-3 py-2 text-xs font-bold uppercase tracking-widest text-red-800 disabled:opacity-50"
+              >
+                Manage Billing
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           <div className="group flex flex-col justify-between rounded-xl bg-surface-container-lowest p-8 transition-all duration-300 hover:shadow-2xl hover:shadow-black/5 md:col-span-4">
@@ -428,6 +492,7 @@ export default function DashboardPage() {
                     required
                     value={score}
                     onChange={(e) => setScore(e.target.value)}
+                    disabled={!hasActiveSubscription}
                     className="h-16 w-full rounded-xl bg-surface-container-lowest px-6 text-2xl font-bold focus:ring-2 focus:ring-primary"
                   />
                 </div>
@@ -438,15 +503,16 @@ export default function DashboardPage() {
                     required
                     value={playedAt}
                     onChange={(e) => setPlayedAt(e.target.value)}
+                    disabled={!hasActiveSubscription}
                     className="h-16 w-full rounded-xl bg-surface-container-lowest px-6 text-sm font-bold focus:ring-2 focus:ring-primary"
                   />
                 </div>
                 <button
                   type="submit"
-                  disabled={busy}
+                  disabled={busy || !hasActiveSubscription}
                   className="gradient-primary h-16 rounded-xl px-8 font-headline text-lg font-bold text-white shadow-lg shadow-[rgba(0,62,199,0.2)] transition-all hover:scale-105 active:scale-95 disabled:opacity-50"
                 >
-                  {busy ? "Saving..." : "Submit"}
+                  {!hasActiveSubscription ? "Subscription Required" : busy ? "Saving..." : "Submit"}
                 </button>
               </form>
             </div>
@@ -529,7 +595,7 @@ export default function DashboardPage() {
                           <button
                             type="button"
                             onClick={() => startScoreEdit(item)}
-                            disabled={Boolean(scoreActionBusyId)}
+                            disabled={Boolean(scoreActionBusyId) || !hasActiveSubscription}
                             className="rounded-md bg-surface-container-low px-3 py-2 text-[10px] font-bold uppercase"
                           >
                             Edit
@@ -537,7 +603,7 @@ export default function DashboardPage() {
                           <button
                             type="button"
                             onClick={() => deleteScore(item.id)}
-                            disabled={scoreActionBusyId === item.id}
+                            disabled={scoreActionBusyId === item.id || !hasActiveSubscription}
                             className="rounded-md bg-error px-3 py-2 text-[10px] font-bold uppercase text-white disabled:opacity-50"
                           >
                             Delete

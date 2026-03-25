@@ -2,6 +2,7 @@ import { Router } from "express";
 import { getSupabaseAdminClient, getSupabaseClient } from "../config/supabase.js";
 import { getStripeClient } from "../config/stripe.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { evaluateSubscriptionAccess, syncLapsedStatusIfNeeded } from "../services/subscriptionAccess.js";
 import { syncSubscriptionFromStripe } from "../services/subscriptionSync.js";
 
 const subscriptionsRouter = Router();
@@ -35,7 +36,21 @@ subscriptionsRouter.get("/me", requireAuth, async (req, res, next) => {
     }
 
     const subscription = await getUserSubscription(db, req.user.id);
-    return res.status(200).json({ subscription: subscription || null });
+    const access = evaluateSubscriptionAccess(subscription);
+    await syncLapsedStatusIfNeeded(db, subscription, access);
+
+    if (!subscription) {
+      return res.status(200).json({ subscription: null });
+    }
+
+    return res.status(200).json({
+      subscription: {
+        ...subscription,
+        raw_status: subscription.status,
+        status: access.effectiveStatus,
+      },
+      access,
+    });
   } catch (error) {
     return next(error);
   }

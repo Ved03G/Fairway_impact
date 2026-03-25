@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { signInWithPassword, signUpWithPassword, useAuth } from "../context/AuthContext";
+import { signInWithPassword, signOut, signUpWithPassword, useAuth } from "../context/AuthContext";
 import { apiGet } from "../lib/api";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000";
@@ -22,6 +22,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [suppressAutoRedirect, setSuppressAutoRedirect] = useState(false);
   const [publicStats, setPublicStats] = useState({
     charityCount: 0,
     winnerCount: 0,
@@ -70,13 +71,15 @@ export default function LoginPage() {
   }, [location.state]);
 
   useEffect(() => {
-    if (!user || adminLoading) {
+    if (suppressAutoRedirect || !user || adminLoading) {
       return;
     }
 
-    const existingUserRoute = isAdmin ? "/admin" : getNonAdminRoute();
+    const existingUserRoute = accessMode === "admin"
+      ? (isAdmin ? "/admin" : getNonAdminRoute())
+      : getNonAdminRoute();
     navigate(existingUserRoute, { replace: true });
-  }, [adminLoading, getNonAdminRoute, isAdmin, navigate, user]);
+  }, [accessMode, adminLoading, getNonAdminRoute, isAdmin, navigate, suppressAutoRedirect, user]);
 
   useEffect(() => {
     if (mode === "signup" && accessMode !== "customer") {
@@ -119,6 +122,7 @@ export default function LoginPage() {
     event.preventDefault();
     setError("");
     setBusy(true);
+    setSuppressAutoRedirect(true);
 
     try {
       if (mode === "signin") {
@@ -126,7 +130,19 @@ export default function LoginPage() {
         const token = authData?.session?.access_token;
         const adminUser = await hasAdminAccess(token);
 
-        if (adminUser) {
+        if (accessMode === "customer" && adminUser) {
+          await signOut();
+          setError("This account is registered for admin role. Use Admin mode.");
+          return;
+        }
+
+        if (accessMode === "admin") {
+          if (!adminUser) {
+            await signOut();
+            setError("This account does not have admin access. Use Customer mode instead.");
+            return;
+          }
+
           navigate("/admin", { replace: true });
           return;
         }
@@ -142,6 +158,7 @@ export default function LoginPage() {
       setError(err.message || "Authentication failed");
     } finally {
       setBusy(false);
+      setSuppressAutoRedirect(false);
     }
   }
 
