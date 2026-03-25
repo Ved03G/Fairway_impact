@@ -13,6 +13,76 @@ function toIsoDate(unixSeconds) {
   return new Date(unixSeconds * 1000).toISOString();
 }
 
+async function resolveBillingCharityPreference(admin, resolvedUserId) {
+  const { data: preference } = await admin
+    .from("user_charity_preferences")
+    .select("charity_id,contribution_percent,pending_contribution_percent,charities(is_active)")
+    .eq("user_id", resolvedUserId)
+    .maybeSingle();
+
+  if (!preference?.charity_id) {
+    return { preference: null, usedFallback: false, appliedScheduledContribution: false };
+  }
+
+  let contributionPercent = Number(preference.contribution_percent || 0);
+  const scheduledPercent = Number(preference.pending_contribution_percent);
+  let appliedScheduledContribution = false;
+
+  if (
+    Number.isFinite(scheduledPercent)
+    && scheduledPercent >= 10
+    && scheduledPercent <= 100
+    && scheduledPercent !== contributionPercent
+  ) {
+    contributionPercent = scheduledPercent;
+    appliedScheduledContribution = true;
+
+    await admin
+      .from("user_charity_preferences")
+      .update({
+        contribution_percent: scheduledPercent,
+        pending_contribution_percent: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("user_id", resolvedUserId);
+  }
+
+  const preferredIsActive = Boolean(preference.charities?.is_active);
+
+  if (preferredIsActive) {
+    return {
+      preference: {
+        charity_id: preference.charity_id,
+        contribution_percent: contributionPercent,
+      },
+      usedFallback: false,
+      appliedScheduledContribution,
+    };
+  }
+
+  const { data: fallbackCharity } = await admin
+    .from("charities")
+    .select("id")
+    .eq("is_active", true)
+    .order("is_featured", { ascending: false })
+    .order("name", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (!fallbackCharity?.id) {
+    return { preference: null, usedFallback: false, appliedScheduledContribution };
+  }
+
+  return {
+    preference: {
+      charity_id: fallbackCharity.id,
+      contribution_percent: contributionPercent,
+    },
+    usedFallback: true,
+    appliedScheduledContribution,
+  };
+}
+
 async function resolveUserIdFromSubscriptionState(admin, { userId, stripeCustomerId, stripeSubscriptionId }) {
   if (userId) {
     return userId;
@@ -142,11 +212,7 @@ export async function allocateCharityContributionFromInvoice({ invoice, userId }
     return { allocated: false, reason: "missing-user-id-after-resolution", invoiceId: invoice.id };
   }
 
-  const { data: preference } = await admin
-    .from("user_charity_preferences")
-    .select("charity_id,contribution_percent")
-    .eq("user_id", resolvedUserId)
-    .maybeSingle();
+  const { preference, usedFallback, appliedScheduledContribution } = await resolveBillingCharityPreference(admin, resolvedUserId);
 
   if (!preference?.charity_id) {
     return { allocated: false, reason: "missing-charity-preference", invoiceId: invoice.id, userId: resolvedUserId };
@@ -196,5 +262,7 @@ export async function allocateCharityContributionFromInvoice({ invoice, userId }
     userId: resolvedUserId,
     amountCents,
     contributionPercent: percent,
+    usedFallback,
+    appliedScheduledContribution,
   };
 }

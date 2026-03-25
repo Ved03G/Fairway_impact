@@ -52,6 +52,7 @@ export default function AdminPage() {
   const [simulationPreview, setSimulationPreview] = useState(null);
   const [subscribers, setSubscribers] = useState([]);
   const [charities, setCharities] = useState([]);
+  const [charityContributionStats, setCharityContributionStats] = useState(null);
   const [payoutQueue, setPayoutQueue] = useState([]);
 
   const [subscriberSearch, setSubscriberSearch] = useState("");
@@ -139,6 +140,15 @@ export default function AdminPage() {
     setCharities(payload.items || []);
   }
 
+  async function loadCharityContributions() {
+    if (!session?.access_token) {
+      return;
+    }
+
+    const payload = await apiGet("/api/admin/charities/contributions", session.access_token);
+    setCharityContributionStats(payload || null);
+  }
+
   async function loadPayoutQueue() {
     if (!session?.access_token) {
       return;
@@ -186,6 +196,7 @@ export default function AdminPage() {
         loadMonthlyReport(),
         loadSubscribers(),
         loadCharities(),
+        loadCharityContributions(),
         loadPayoutQueue(),
       ]);
     } catch (err) {
@@ -457,7 +468,7 @@ export default function AdminPage() {
       return;
     }
 
-    const confirmed = window.confirm("Delete this charity permanently?");
+    const confirmed = window.confirm("Deactivate this charity? Existing history remains and users can reselect another active charity.");
     if (!confirmed) {
       return;
     }
@@ -468,7 +479,8 @@ export default function AdminPage() {
     try {
       await apiDelete(`/api/admin/charities/${charityId}`, session.access_token);
       await loadCharities();
-      setMessage("Charity deleted.");
+      await loadCharityContributions();
+      setMessage("Charity deactivated.");
     } catch (err) {
       setError(err.message || "Failed to delete charity");
     } finally {
@@ -572,6 +584,7 @@ export default function AdminPage() {
           onCreateCharity={createCharity}
           onToggleCharity={toggleCharity}
           onDeleteCharity={deleteCharity}
+          contributionStats={charityContributionStats}
         />
       ) : null}
 

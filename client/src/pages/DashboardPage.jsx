@@ -35,9 +35,19 @@ export default function DashboardPage() {
   const [scores, setScores] = useState([]);
   const [charities, setCharities] = useState([]);
   const [drawSummary, setDrawSummary] = useState(null);
+  const [donationSummary, setDonationSummary] = useState({
+    totalCents: 0,
+    monthCents: 0,
+    threeMonthCents: 0,
+    donationCount: 0,
+  });
   const [selectedCharityId, setSelectedCharityId] = useState("");
   const [contributionPercent, setContributionPercent] = useState("10");
+  const [currentContributionPercent, setCurrentContributionPercent] = useState("10");
+  const [nextContributionPercent, setNextContributionPercent] = useState("10");
   const [preferenceMessage, setPreferenceMessage] = useState("");
+  const [preferenceAlert, setPreferenceAlert] = useState("");
+  const [fallbackCharity, setFallbackCharity] = useState(null);
   const [score, setScore] = useState("");
   const [playedAt, setPlayedAt] = useState("");
   const [error, setError] = useState("");
@@ -68,13 +78,20 @@ export default function DashboardPage() {
       apiGet("/api/charities", token),
       apiGet("/api/charities/preference/me", token),
       apiGet("/api/draws/me", token),
+      apiGet("/api/charities/donations/me/summary", token),
     ])
       .then(
-        ([profilePayload, subscriptionPayload, scorePayload, charitiesPayload, preferencePayload, drawsPayload]) => {
+        ([profilePayload, subscriptionPayload, scorePayload, charitiesPayload, preferencePayload, drawsPayload, donationSummaryPayload]) => {
         setProfile(profilePayload.user);
         setSubscription(subscriptionPayload.subscription || null);
         setScores(scorePayload.items || []);
         setDrawSummary(drawsPayload || null);
+        setDonationSummary(donationSummaryPayload?.summary || {
+          totalCents: 0,
+          monthCents: 0,
+          threeMonthCents: 0,
+          donationCount: 0,
+        });
 
         const charityItems = charitiesPayload.items || [];
         setCharities(charityItems);
@@ -82,9 +99,48 @@ export default function DashboardPage() {
         const preference = preferencePayload.preference;
         if (preference) {
           setSelectedCharityId(preference.charity_id || "");
-          setContributionPercent(String(preference.contribution_percent ?? 10));
+          setCurrentContributionPercent(String(preference.current_contribution_percent ?? preference.contribution_percent ?? 10));
+          setNextContributionPercent(String(preference.next_contribution_percent ?? preference.contribution_percent ?? 10));
+          setContributionPercent(String(preference.next_contribution_percent ?? preference.contribution_percent ?? 10));
+          setFallbackCharity(preference.fallback_charity || null);
+          if (preference.selected_charity_active === false) {
+            const fallbackName = preference.fallback_charity?.name ? ` Temporary allocation is routed to ${preference.fallback_charity.name}.` : "";
+            setPreferenceAlert(`Your selected charity is currently inactive.${fallbackName} Please select a new active charity.`);
+          } else {
+            setPreferenceAlert("");
+          }
+          window.localStorage.removeItem("pendingCharityPreference");
         } else if (charityItems.length > 0) {
+          const pendingRaw = window.localStorage.getItem("pendingCharityPreference");
+
+          if (pendingRaw) {
+            try {
+              const pending = JSON.parse(pendingRaw);
+              const pendingCharityId = String(pending?.charityId || "");
+              const pendingPercent = Number(pending?.contributionPercent || 10);
+
+              if (pendingCharityId && Number.isFinite(pendingPercent) && pendingPercent >= 10 && pendingPercent <= 100) {
+                return apiPost("/api/charities/preference", token, {
+                  charityId: pendingCharityId,
+                  contributionPercent: pendingPercent,
+                }).then((savePayload) => {
+                  const saved = savePayload.preference;
+                  setSelectedCharityId(saved?.charity_id || pendingCharityId);
+                  setCurrentContributionPercent(String(saved?.current_contribution_percent ?? saved?.contribution_percent ?? pendingPercent));
+                  setNextContributionPercent(String(saved?.next_contribution_percent ?? saved?.contribution_percent ?? pendingPercent));
+                  setContributionPercent(String(saved?.next_contribution_percent ?? saved?.contribution_percent ?? pendingPercent));
+                  setFallbackCharity(saved?.fallback_charity || null);
+                  window.localStorage.removeItem("pendingCharityPreference");
+                });
+              }
+            } catch {
+              window.localStorage.removeItem("pendingCharityPreference");
+            }
+          }
+
           setSelectedCharityId(charityItems[0].id);
+          setCurrentContributionPercent("10");
+          setNextContributionPercent("10");
           setContributionPercent("10");
         }
         },
@@ -185,8 +241,17 @@ export default function DashboardPage() {
 
       const updated = payload.preference;
       setSelectedCharityId(updated?.charity_id || selectedCharityId);
-      setContributionPercent(String(updated?.contribution_percent ?? contributionPercent));
-      setPreferenceMessage("Charity preference saved");
+      setCurrentContributionPercent(String(updated?.current_contribution_percent ?? updated?.contribution_percent ?? contributionPercent));
+      setNextContributionPercent(String(updated?.next_contribution_percent ?? updated?.contribution_percent ?? contributionPercent));
+      setContributionPercent(String(updated?.next_contribution_percent ?? updated?.contribution_percent ?? contributionPercent));
+      setFallbackCharity(updated?.fallback_charity || null);
+      if (updated?.selected_charity_active === false) {
+        const fallbackName = updated?.fallback_charity?.name ? ` Temporary allocation is routed to ${updated.fallback_charity.name}.` : "";
+        setPreferenceAlert(`Your selected charity is currently inactive.${fallbackName} Please select a new active charity.`);
+      } else {
+        setPreferenceAlert("");
+      }
+      setPreferenceMessage(payload.message || "Charity preference saved");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -341,13 +406,24 @@ export default function DashboardPage() {
     || user?.email?.split("@")[0]
     || "Member";
 
-  const currentCharity = charities.find((item) => item.id === selectedCharityId) || charities[0] || null;
+  const currentCharity = charities.find((item) => item.id === selectedCharityId) || fallbackCharity || charities[0] || null;
   const hasActiveSubscription = hasActiveSubscriptionAccess(subscription);
   const subscriptionStatus = String(subscription?.status || "inactive").toLowerCase();
-  const normalizedContribution = Math.min(100, Math.max(10, Number(contributionPercent || 10)));
+  const currentNormalizedContribution = Math.min(100, Math.max(10, Number(currentContributionPercent || contributionPercent || 10)));
+  const nextCycleContribution = Math.min(100, Math.max(10, Number(nextContributionPercent || contributionPercent || 10)));
   const scoreTotal = scores.reduce((sum, item) => sum + Number(item.score || 0), 0);
-  const estimatedImpact = ((Number(subscription?.amount_cents || 0) / 100) * normalizedContribution) / 100 * Math.max(1, scoreTotal / 10);
+  const estimatedImpact = ((Number(subscription?.amount_cents || 0) / 100) * currentNormalizedContribution) / 100 * Math.max(1, scoreTotal / 10);
   const totalWon = Number(drawSummary?.winnings?.totalWonCents || 0) / 100;
+  const monthlyCharityContribution = ((Number(subscription?.amount_cents || 0) / 100) * currentNormalizedContribution) / 100;
+  const nextBillingDateLabel = subscription?.current_period_end
+    ? (() => {
+      const date = new Date(subscription.current_period_end);
+      if (Number.isNaN(date.getTime())) {
+        return "";
+      }
+      return date.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+    })()
+    : "";
   const impactDisplayValue = estimatedImpact + totalWon;
   const recentWinners = (drawSummary?.winnings?.items || []).slice(0, 2);
   const latestOutcomeMessage = drawSummary?.latestOutcome?.message || "";
@@ -419,6 +495,7 @@ export default function DashboardPage() {
         {error ? <p className="text-sm font-semibold text-red-700">{error}</p> : null}
         {scoreMessage ? <p className="text-sm font-semibold text-emerald-700">{scoreMessage}</p> : null}
         {preferenceMessage ? <p className="text-sm font-semibold text-emerald-700">{preferenceMessage}</p> : null}
+        {preferenceAlert ? <p className="text-sm font-semibold text-amber-700">{preferenceAlert}</p> : null}
 
         {!hasActiveSubscription ? (
           <div className="rounded-xl border border-[rgba(186,26,26,0.3)] bg-[rgba(186,26,26,0.08)] px-4 py-4 text-sm text-red-800">
@@ -663,13 +740,35 @@ export default function DashboardPage() {
               <div className="relative z-10 space-y-4">
                 <div className="flex items-end justify-between">
                   <span className="font-label text-sm font-bold">Contribution Level</span>
-                  <span className="font-headline text-2xl font-black text-primary">{normalizedContribution.toFixed(0)}%</span>
+                  <span className="font-headline text-2xl font-black text-primary">{currentNormalizedContribution.toFixed(0)}%</span>
                 </div>
                 <div className="h-3 w-full overflow-hidden rounded-full bg-surface-container-high">
-                  <div className="gradient-primary h-full rounded-full" style={{ width: `${normalizedContribution}%` }} />
+                  <div className="gradient-primary h-full rounded-full" style={{ width: `${currentNormalizedContribution}%` }} />
                 </div>
                 <p className="text-[10px] leading-relaxed text-on-surface-variant">
                   Your current contribution setting is applied to tournament-linked impact distribution.
+                </p>
+                <p className="text-xs font-semibold text-on-surface-variant">
+                  Next cycle contribution {nextCycleContribution.toFixed(2)}% (applies next billing)
+                </p>
+                {nextBillingDateLabel ? (
+                  <p className="text-[11px] text-on-surface-variant">
+                    Effective on next billing date: {nextBillingDateLabel}
+                  </p>
+                ) : null}
+                <p className="text-xs font-semibold text-primary">
+                  Monthly Contribution ${(Number.isFinite(monthlyCharityContribution) ? monthlyCharityContribution : 0).toFixed(2)}
+                </p>
+                <p className="text-xs font-semibold text-tertiary">
+                  Tracked This Month ${(Number(donationSummary?.monthCents || 0) / 100).toFixed(2)}
+                </p>
+                <p className="text-[11px] text-on-surface-variant">
+                  Total contributed ${(Number(donationSummary?.totalCents || 0) / 100).toFixed(2)}
+                  {" "}
+                  ({(Number(donationSummary?.donationCount || 0)).toLocaleString()} contributions)
+                </p>
+                <p className="text-[11px] text-on-surface-variant">
+                  Last 3 months ${(Number(donationSummary?.threeMonthCents || 0) / 100).toFixed(2)}
                 </p>
               </div>
 

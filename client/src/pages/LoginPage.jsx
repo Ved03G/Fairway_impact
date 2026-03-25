@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { signInWithPassword, signOut, signUpWithPassword, useAuth } from "../context/AuthContext";
 import { apiGet } from "../lib/api";
+import { assertSupabaseClient } from "../lib/supabase";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000";
 
@@ -22,6 +23,9 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [charityOptions, setCharityOptions] = useState([]);
+  const [signupCharityId, setSignupCharityId] = useState("");
+  const [signupContributionPercent, setSignupContributionPercent] = useState("10");
   const [suppressAutoRedirect, setSuppressAutoRedirect] = useState(false);
   const [publicStats, setPublicStats] = useState({
     charityCount: 0,
@@ -100,12 +104,17 @@ export default function LoginPage() {
         }
 
         const winners = drawsPayload?.winners || [];
+        const charityItems = charitiesPayload?.items || [];
         setPublicStats({
           charityCount: Number(charitiesPayload?.count || 0),
           winnerCount: winners.length,
           latestDrawMonth: drawsPayload?.draw?.draw_month || "",
           latestPrizeCents: winners.reduce((sum, item) => sum + Number(item.prize_cents || 0), 0),
         });
+        setCharityOptions(charityItems);
+        if (charityItems.length > 0) {
+          setSignupCharityId((current) => current || charityItems[0].id);
+        }
       })
       .catch(() => {
         if (!cancelled) {
@@ -150,7 +159,45 @@ export default function LoginPage() {
         navigate(getNonAdminRoute(), { replace: true });
         return;
       } else {
+        const contribution = Number(signupContributionPercent);
+
+        if (!signupCharityId) {
+          throw new Error("Please select a charity during signup.");
+        }
+
+        if (!Number.isFinite(contribution) || contribution < 10 || contribution > 100) {
+          throw new Error("Contribution must be between 10 and 100.");
+        }
+
+        window.localStorage.setItem("pendingCharityPreference", JSON.stringify({
+          charityId: signupCharityId,
+          contributionPercent: contribution,
+        }));
+
         await signUpWithPassword({ email, password });
+
+        try {
+          const client = assertSupabaseClient();
+          const { data } = await client.auth.getSession();
+          const token = data?.session?.access_token;
+
+          if (token) {
+            await fetch(`${apiBaseUrl}/api/charities/preference`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({
+                charityId: signupCharityId,
+                contributionPercent: contribution,
+              }),
+            });
+            window.localStorage.removeItem("pendingCharityPreference");
+          }
+        } catch {
+          // Pending preference remains in localStorage and is applied after first authenticated load.
+        }
       }
 
       navigate(nextRoute, { replace: true });
@@ -292,8 +339,35 @@ export default function LoginPage() {
                 </div>
               </div>
             ) : (
-              <div className="mt-4 rounded-xl bg-[#f4f6fb] p-3 text-xs font-semibold text-[#5f6780]">
-                Create Account is for customer access only.
+              <div className="mt-4 space-y-3 rounded-xl bg-[#f4f6fb] p-3 text-xs font-semibold text-[#5f6780]">
+                <p>Create Account is for customer access only.</p>
+                <div className="grid gap-2">
+                  <label className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#66708a]">Select Charity</label>
+                  <select
+                    value={signupCharityId}
+                    onChange={(event) => setSignupCharityId(event.target.value)}
+                    className="w-full rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#1a2033]"
+                    required={mode === "signup"}
+                  >
+                    {charityOptions.length === 0 ? <option value="">No charities available</option> : null}
+                    {charityOptions.map((charity) => (
+                      <option key={charity.id} value={charity.id}>{charity.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid gap-2">
+                  <label className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#66708a]">Contribution % (min 10)</label>
+                  <input
+                    type="number"
+                    min="10"
+                    max="100"
+                    step="0.01"
+                    value={signupContributionPercent}
+                    onChange={(event) => setSignupContributionPercent(event.target.value)}
+                    className="w-full rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#1a2033]"
+                    required={mode === "signup"}
+                  />
+                </div>
               </div>
             )}
 

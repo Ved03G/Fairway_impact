@@ -15,6 +15,10 @@ export default function CharitiesPage() {
   const [selectedCause, setSelectedCause] = useState("all");
   const [selectedCharityId, setSelectedCharityId] = useState("");
   const [contributionPercent, setContributionPercent] = useState("25");
+  const [currentContributionPercent, setCurrentContributionPercent] = useState("10");
+  const [nextContributionPercent, setNextContributionPercent] = useState("10");
+  const [preferenceAlert, setPreferenceAlert] = useState("");
+  const [fallbackCharity, setFallbackCharity] = useState(null);
   const [savingPreference, setSavingPreference] = useState(false);
   const [visibleCount, setVisibleCount] = useState(6);
   const [isDraggingRail, setIsDraggingRail] = useState(false);
@@ -56,8 +60,16 @@ export default function CharitiesPage() {
           setSelectedCharityId(preference.charity_id);
         }
 
-        if (preference?.contribution_percent) {
-          setContributionPercent(String(preference.contribution_percent));
+        setCurrentContributionPercent(String(preference?.current_contribution_percent ?? preference?.contribution_percent ?? 10));
+        setNextContributionPercent(String(preference?.next_contribution_percent ?? preference?.contribution_percent ?? 10));
+        setContributionPercent(String(preference?.next_contribution_percent ?? preference?.contribution_percent ?? 10));
+        setFallbackCharity(preference?.fallback_charity || null);
+
+        if (preference?.selected_charity_active === false) {
+          const fallbackName = preference?.fallback_charity?.name ? ` Temporary allocation is routed to ${preference.fallback_charity.name}.` : "";
+          setPreferenceAlert(`Your selected charity is inactive.${fallbackName} Please select a new active charity.`);
+        } else {
+          setPreferenceAlert("");
         }
       })
       .catch(() => {
@@ -226,10 +238,13 @@ export default function CharitiesPage() {
     filteredCharities.find((item) => item.id === selectedCharityId)
     || charities.find((item) => item.id === selectedCharityId)
     || filteredCharities[0]
+    || fallbackCharity
     || charities[0]
     || null;
 
   const normalizedContribution = Math.min(100, Math.max(10, Number(contributionPercent || 10)));
+  const currentNormalizedContribution = Math.min(100, Math.max(10, Number(currentContributionPercent || 10)));
+  const nextCycleContribution = Math.min(100, Math.max(10, Number(nextContributionPercent || contributionPercent || 10)));
 
   async function persistPreference({ charityId, percent, silent = false }) {
     const token = session?.access_token;
@@ -254,10 +269,20 @@ export default function CharitiesPage() {
 
       const updated = payload.preference;
       setSelectedCharityId(updated?.charity_id || charityId);
-      setContributionPercent(String(updated?.contribution_percent ?? percent));
+      setCurrentContributionPercent(String(updated?.current_contribution_percent ?? updated?.contribution_percent ?? percent));
+      setNextContributionPercent(String(updated?.next_contribution_percent ?? updated?.contribution_percent ?? percent));
+      setContributionPercent(String(updated?.next_contribution_percent ?? updated?.contribution_percent ?? percent));
+      setFallbackCharity(updated?.fallback_charity || null);
+
+      if (updated?.selected_charity_active === false) {
+        const fallbackName = updated?.fallback_charity?.name ? ` Temporary allocation is routed to ${updated.fallback_charity.name}.` : "";
+        setPreferenceAlert(`Your selected charity is inactive.${fallbackName} Please select a new active charity.`);
+      } else {
+        setPreferenceAlert("");
+      }
 
       if (!silent) {
-        setMessage("Your impact settings are updated.");
+        setMessage(payload.message || "Your impact settings are updated.");
       }
     } catch (err) {
       setError(err.message || "Failed to save charity preference");
@@ -395,15 +420,18 @@ export default function CharitiesPage() {
             <div className="relative z-10 mt-10 space-y-4">
               <div className="flex items-end justify-between">
                 <span className="font-label text-sm font-semibold text-on-surface-variant">Impact Allocation</span>
-                <span className="font-headline text-3xl font-black text-primary md:text-4xl">{normalizedContribution}%</span>
+                <span className="font-headline text-3xl font-black text-primary md:text-4xl">{currentNormalizedContribution}%</span>
               </div>
               <div className="h-3 w-full overflow-hidden rounded-full bg-surface-container-high">
-                <div className="gradient-primary h-full rounded-full" style={{ width: `${normalizedContribution}%` }} />
+                <div className="gradient-primary h-full rounded-full" style={{ width: `${currentNormalizedContribution}%` }} />
               </div>
               <div className="flex justify-between text-[10px] font-bold uppercase tracking-widest text-[rgba(67,70,86,0.7)]">
                 <span>Min (10%)</span>
                 <span>Full Impact</span>
               </div>
+              <p className="text-xs font-semibold text-on-surface-variant">
+                Next cycle contribution {nextCycleContribution.toFixed(2)}% (applies next billing)
+              </p>
             </div>
 
             <div className="pointer-events-none absolute right-0 top-0 hidden h-full w-40 md:block">
@@ -550,6 +578,7 @@ export default function CharitiesPage() {
           {loading ? <p className="text-sm text-on-surface-variant">Loading charities...</p> : null}
           {error ? <p className="text-sm font-semibold text-red-700">{error}</p> : null}
           {message ? <p className="text-sm font-semibold text-emerald-700">{message}</p> : null}
+          {preferenceAlert ? <p className="text-sm font-semibold text-amber-700">{preferenceAlert}</p> : null}
 
           <div className="space-y-4">
             {listedCharities.length === 0 && !loading ? (

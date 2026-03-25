@@ -412,6 +412,75 @@ adminRouter.get("/charities", requireAuth, requireAdmin, async (_req, res) => {
   return res.status(200).json({ count: data?.length || 0, items: data || [] });
 });
 
+adminRouter.get("/charities/contributions", requireAuth, requireAdmin, async (_req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+
+  const threeMonthStart = new Date(monthStart);
+  threeMonthStart.setUTCMonth(threeMonthStart.getUTCMonth() - 2);
+
+  const { data: donations, error } = await db
+    .from("independent_donations")
+    .select("charity_id,amount_cents,donated_at,charities(name)")
+    .order("donated_at", { ascending: false });
+
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  const byCharity = new Map();
+
+  (donations || []).forEach((item) => {
+    const charityId = item.charity_id;
+    const amountCents = Number(item.amount_cents || 0);
+    const donatedAt = new Date(item.donated_at || 0);
+    const donatedTime = donatedAt.getTime();
+
+    const current = byCharity.get(charityId) || {
+      charityId,
+      charityName: item.charities?.name || "Unknown charity",
+      allTimeCents: 0,
+      monthCents: 0,
+      quarterCents: 0,
+      donationCount: 0,
+    };
+
+    current.allTimeCents += amountCents;
+    current.donationCount += 1;
+
+    if (Number.isFinite(donatedTime)) {
+      if (donatedTime >= monthStart.getTime()) {
+        current.monthCents += amountCents;
+      }
+      if (donatedTime >= threeMonthStart.getTime()) {
+        current.quarterCents += amountCents;
+      }
+    }
+
+    byCharity.set(charityId, current);
+  });
+
+  const items = [...byCharity.values()].sort((a, b) => b.allTimeCents - a.allTimeCents);
+
+  return res.status(200).json({
+    count: items.length,
+    totals: {
+      allTimeCents: items.reduce((sum, item) => sum + item.allTimeCents, 0),
+      monthCents: items.reduce((sum, item) => sum + item.monthCents, 0),
+      quarterCents: items.reduce((sum, item) => sum + item.quarterCents, 0),
+      donationCount: items.reduce((sum, item) => sum + item.donationCount, 0),
+    },
+    items,
+  });
+});
+
 adminRouter.post("/charities", requireAuth, requireAdmin, async (req, res) => {
   const db = getDbClient();
 
@@ -518,13 +587,22 @@ adminRouter.delete("/charities/:id", requireAuth, requireAdmin, async (req, res)
     return res.status(500).json({ error: "Supabase is not configured" });
   }
 
-  const { error } = await db.from("charities").delete().eq("id", req.params.id);
+  const { data: charity } = await db.from("charities").select("id,name").eq("id", req.params.id).maybeSingle();
+
+  if (!charity?.id) {
+    return res.status(404).json({ error: "Charity not found" });
+  }
+
+  const { error } = await db
+    .from("charities")
+    .update({ is_active: false, is_featured: false, updated_at: new Date().toISOString() })
+    .eq("id", req.params.id);
 
   if (error) {
     return res.status(500).json({ error: error.message });
   }
 
-  return res.status(200).json({ message: "Charity deleted" });
+  return res.status(200).json({ message: "Charity deactivated", charityId: charity.id });
 });
 
 adminRouter.get("/payouts", requireAuth, requireAdmin, async (req, res) => {

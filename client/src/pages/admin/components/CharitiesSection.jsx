@@ -16,8 +16,15 @@ export default function CharitiesSection({
   onCreateCharity,
   onToggleCharity,
   onDeleteCharity,
+  contributionStats,
 }) {
-  const distributedEstimate = useMemo(() => charities.length * 133000, [charities]);
+  const totals = contributionStats?.totals || {
+    allTimeCents: 0,
+    monthCents: 0,
+    quarterCents: 0,
+    donationCount: 0,
+  };
+  const topContributors = useMemo(() => (contributionStats?.items || []).slice(0, 5), [contributionStats]);
   const [editingCharity, setEditingCharity] = useState(null);
   const [editDraft, setEditDraft] = useState({
     name: "",
@@ -87,9 +94,9 @@ export default function CharitiesSection({
 
       <section className="mb-12 grid grid-cols-1 gap-6 md:grid-cols-3">
         <article className="rounded-4xl border border-outline-variant/10 bg-surface-container-low p-8">
-          <p className="text-xs font-bold uppercase tracking-widest text-tertiary">Total Distributed</p>
-          <h3 className="mt-4 font-headline text-5xl font-black">{money(distributedEstimate)}</h3>
-          <p className="mt-3 text-primary font-bold">12% from last month</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-tertiary">Total Contributions</p>
+          <h3 className="mt-4 font-headline text-5xl font-black">{money((Number(totals.allTimeCents || 0) / 100).toFixed(0))}</h3>
+          <p className="mt-3 text-primary font-bold">This month {money((Number(totals.monthCents || 0) / 100).toFixed(0))}</p>
         </article>
 
         <article className="rounded-4xl border border-outline-variant/10 bg-surface-container-lowest p-8">
@@ -99,10 +106,42 @@ export default function CharitiesSection({
         </article>
 
         <article className="relative overflow-hidden rounded-4xl bg-primary-container p-8 text-white">
-          <p className="text-xs font-bold uppercase tracking-widest text-white/80">Platform Health</p>
-          <h3 className="mt-4 font-headline text-5xl font-black">98.2%</h3>
-          <p className="mt-3 text-white/80">Based on partner verification and activity</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-white/80">Donation Activity</p>
+          <h3 className="mt-4 font-headline text-5xl font-black">{Number(totals.donationCount || 0).toLocaleString()}</h3>
+          <p className="mt-3 text-white/80">Last 3 months {money((Number(totals.quarterCents || 0) / 100).toFixed(0))}</p>
         </article>
+      </section>
+
+      <section className="mb-12 overflow-hidden rounded-3xl border border-outline-variant/10 bg-surface-container-lowest">
+        <div className="border-b border-outline-variant/10 px-6 py-4">
+          <h3 className="font-headline text-2xl font-bold">Contribution Monitor</h3>
+        </div>
+        {(topContributors || []).length === 0 ? (
+          <p className="px-6 py-6 text-sm text-on-surface-variant">No contribution data yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="bg-surface-container-low">
+                <tr>
+                  <th className="px-4 py-3 text-left text-[11px] font-extrabold uppercase tracking-[0.12em] text-on-surface-variant">Charity</th>
+                  <th className="px-4 py-3 text-right text-[11px] font-extrabold uppercase tracking-[0.12em] text-on-surface-variant">All Time</th>
+                  <th className="px-4 py-3 text-right text-[11px] font-extrabold uppercase tracking-[0.12em] text-on-surface-variant">This Month</th>
+                  <th className="px-4 py-3 text-right text-[11px] font-extrabold uppercase tracking-[0.12em] text-on-surface-variant">Last 3 Months</th>
+                </tr>
+              </thead>
+              <tbody>
+                {topContributors.map((item) => (
+                  <tr key={item.charityId} className="border-t border-outline-variant/10">
+                    <td className="px-4 py-3 font-semibold text-on-surface">{item.charityName}</td>
+                    <td className="px-4 py-3 text-right font-bold">{money((Number(item.allTimeCents || 0) / 100).toFixed(0))}</td>
+                    <td className="px-4 py-3 text-right">{money((Number(item.monthCents || 0) / 100).toFixed(0))}</td>
+                    <td className="px-4 py-3 text-right">{money((Number(item.quarterCents || 0) / 100).toFixed(0))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section>
@@ -154,7 +193,7 @@ export default function CharitiesSection({
                     {charity.is_active ? "Deactivate" : "Activate"}
                   </button>
                   <button type="button" onClick={() => onDeleteCharity(charity.id)} disabled={busy} className="rounded-xl bg-error px-4 py-2 text-xs font-bold uppercase text-white disabled:opacity-50">
-                    Delete
+                    Deactivate
                   </button>
                 </div>
               </div>

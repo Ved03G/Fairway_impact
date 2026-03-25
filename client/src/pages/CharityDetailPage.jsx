@@ -40,6 +40,7 @@ export default function CharityDetailPage() {
   }, [session]);
 
   const relatedDonations = donations.filter((item) => item?.charities?.id === id);
+  const upcomingEvents = Array.isArray(charity?.upcoming_events) ? charity.upcoming_events : [];
 
   function donationCountLabel() {
     if (relatedDonations.length > 0) {
@@ -253,6 +254,32 @@ export default function CharityDetailPage() {
                   )}
                 </ul>
               </article>
+            </section>
+
+            <section className="mb-16 rounded-xl bg-surface-container-low p-8 md:p-10">
+              <h2 className="font-headline text-3xl font-bold text-on-surface">Upcoming Events</h2>
+              <p className="mt-2 text-sm text-on-surface-variant">Golf days, fundraisers, and verified partner activities.</p>
+
+              <ul className="mt-6 grid gap-3">
+                {upcomingEvents.length === 0 ? (
+                  <li className="rounded-xl bg-surface-container-lowest p-4 text-sm text-on-surface-variant">No upcoming events published yet.</li>
+                ) : (
+                  upcomingEvents.map((event, index) => {
+                    const title = String(event?.title || event?.name || event?.type || `Event ${index + 1}`);
+                    const date = event?.date ? new Date(event.date).toLocaleDateString() : null;
+                    const location = event?.location ? String(event.location) : null;
+
+                    return (
+                      <li key={`${title}-${index}`} className="rounded-xl bg-surface-container-lowest p-4">
+                        <p className="font-semibold text-on-surface">{title}</p>
+                        <p className="mt-1 text-xs text-on-surface-variant">
+                          {date ? `Date ${date}` : "Date TBD"}{location ? ` • ${location}` : ""}
+                        </p>
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
             </section>
           </>
         ) : null}

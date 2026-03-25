@@ -97,6 +97,10 @@ create table if not exists public.user_charity_preferences (
   contribution_percent numeric(5,2) not null default 10.00 check (
     contribution_percent >= 10.00 and contribution_percent <= 100.00
   ),
+  pending_contribution_percent numeric(5,2) check (
+    pending_contribution_percent is null
+    or (pending_contribution_percent >= 10.00 and pending_contribution_percent <= 100.00)
+  ),
   updated_at timestamptz not null default now()
 );
 
