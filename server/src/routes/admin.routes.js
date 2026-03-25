@@ -5,6 +5,7 @@ import { getStripeClient } from "../config/stripe.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { syncSubscriptionFromStripe } from "../services/subscriptionSync.js";
+import { validateScorePayload } from "../utils/scoreValidation.js";
 
 const adminRouter = Router();
 
@@ -52,6 +53,124 @@ async function getUserSubscription(db, userId) {
 
   return { subscription: data || null, error: null };
 }
+
+async function fetchUserScores(db, userId, { ascending = false } = {}) {
+  const { data, error } = await db
+    .from("scores")
+    .select("id,user_id,score,played_at,created_at")
+    .eq("user_id", userId)
+    .order("played_at", { ascending })
+    .order("created_at", { ascending });
+
+  return { items: data || [], error };
+}
+
+async function trimUserScoresToLimit(db, userId, limit) {
+  const { items, error } = await fetchUserScores(db, userId, { ascending: true });
+
+  if (error) {
+    return { removed: 0, error };
+  }
+
+  if (items.length <= limit) {
+    return { removed: 0, error: null };
+  }
+
+  const overflow = items.slice(0, items.length - limit).map((row) => row.id);
+
+  const { error: deleteError } = await db.from("scores").delete().in("id", overflow).eq("user_id", userId);
+
+  return { removed: overflow.length, error: deleteError || null };
+}
+
+adminRouter.get("/subscribers/:userId/scores", requireAuth, requireAdmin, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const { items, error } = await fetchUserScores(db, req.params.userId, { ascending: false });
+
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  return res.status(200).json({ count: items.length, items });
+});
+
+adminRouter.patch("/subscribers/:userId/scores/:scoreId", requireAuth, requireAdmin, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const validation = validateScorePayload(req.body || {});
+
+  if (!validation.ok) {
+    return res.status(400).json({ error: validation.error });
+  }
+
+  const { data: updated, error: updateError } = await db
+    .from("scores")
+    .update({
+      score: validation.value.score,
+      played_at: validation.value.playedAt,
+    })
+    .eq("id", req.params.scoreId)
+    .eq("user_id", req.params.userId)
+    .select("id,user_id,score,played_at,created_at")
+    .maybeSingle();
+
+  if (updateError) {
+    return res.status(500).json({ error: updateError.message });
+  }
+
+  if (!updated) {
+    return res.status(404).json({ error: "Score not found for this subscriber" });
+  }
+
+  const trimResult = await trimUserScoresToLimit(db, req.params.userId, 5);
+
+  if (trimResult.error) {
+    return res.status(500).json({ error: trimResult.error.message });
+  }
+
+  const { items, error: listError } = await fetchUserScores(db, req.params.userId, { ascending: false });
+
+  if (listError) {
+    return res.status(500).json({ error: listError.message });
+  }
+
+  return res.status(200).json({ message: "Score updated", items: items.slice(0, 5) });
+});
+
+adminRouter.delete("/subscribers/:userId/scores/:scoreId", requireAuth, requireAdmin, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const { error: deleteError } = await db
+    .from("scores")
+    .delete()
+    .eq("id", req.params.scoreId)
+    .eq("user_id", req.params.userId);
+
+  if (deleteError) {
+    return res.status(500).json({ error: deleteError.message });
+  }
+
+  const { items, error: listError } = await fetchUserScores(db, req.params.userId, { ascending: false });
+
+  if (listError) {
+    return res.status(500).json({ error: listError.message });
+  }
+
+  return res.status(200).json({ message: "Score deleted", items: items.slice(0, 5) });
+});
 
 adminRouter.get("/subscribers", requireAuth, requireAdmin, async (req, res) => {
   const db = getDbClient();
@@ -390,6 +509,22 @@ adminRouter.patch("/charities/:id", requireAuth, requireAdmin, async (req, res) 
   }
 
   return res.status(200).json({ message: "Charity updated", charity: data });
+});
+
+adminRouter.delete("/charities/:id", requireAuth, requireAdmin, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const { error } = await db.from("charities").delete().eq("id", req.params.id);
+
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  return res.status(200).json({ message: "Charity deleted" });
 });
 
 adminRouter.get("/payouts", requireAuth, requireAdmin, async (req, res) => {

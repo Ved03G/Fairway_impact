@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 function tierLabel(subscription) {
   const plan = subscription?.plan_type || "base";
   if (plan === "yearly") {
@@ -32,7 +34,75 @@ export default function UsersSection({
   busy,
   onRoleUpdate,
   onManageSubscription,
+  onLoadScores,
+  onUpdateScore,
+  onDeleteScore,
 }) {
+  const [scoreUser, setScoreUser] = useState(null);
+  const [scores, setScores] = useState([]);
+  const [scoreBusy, setScoreBusy] = useState(false);
+  const [scoreError, setScoreError] = useState("");
+
+  async function openScores(user) {
+    setScoreUser(user);
+    setScoreBusy(true);
+    setScoreError("");
+
+    try {
+      const items = await onLoadScores(user.id);
+      setScores(items || []);
+    } catch (err) {
+      setScoreError(err.message || "Failed to load scores");
+      setScores([]);
+    } finally {
+      setScoreBusy(false);
+    }
+  }
+
+  async function editScore(scoreId, nextScore, nextPlayedAt) {
+    if (!scoreUser) {
+      return;
+    }
+
+    setScoreBusy(true);
+    setScoreError("");
+
+    try {
+      const items = await onUpdateScore(scoreUser.id, scoreId, {
+        score: Number(nextScore),
+        playedAt: `${nextPlayedAt}T00:00:00.000Z`,
+      });
+      setScores(items || []);
+    } catch (err) {
+      setScoreError(err.message || "Failed to update score");
+    } finally {
+      setScoreBusy(false);
+    }
+  }
+
+  async function removeScore(scoreId) {
+    if (!scoreUser) {
+      return;
+    }
+
+    const confirmed = window.confirm("Delete this score for the selected subscriber?");
+    if (!confirmed) {
+      return;
+    }
+
+    setScoreBusy(true);
+    setScoreError("");
+
+    try {
+      const items = await onDeleteScore(scoreUser.id, scoreId);
+      setScores(items || []);
+    } catch (err) {
+      setScoreError(err.message || "Failed to delete score");
+    } finally {
+      setScoreBusy(false);
+    }
+  }
+
   return (
     <>
       <section className="mb-10">
@@ -192,6 +262,14 @@ export default function UsersSection({
                           >
                             Set Yearly
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => openScores(item)}
+                            disabled={busy}
+                            className="rounded-lg bg-tertiary px-3 py-2 text-[10px] font-bold uppercase text-white disabled:opacity-50"
+                          >
+                            Edit Scores
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -207,6 +285,86 @@ export default function UsersSection({
           <div className="text-xs font-bold text-primary">Dataset linked</div>
         </div>
       </section>
+
+      {scoreUser ? (
+        <section className="mt-8 rounded-2xl border border-outline-variant/10 bg-surface-container-lowest p-6 shadow-sm">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="font-headline text-2xl font-bold">Edit Golf Scores</h2>
+              <p className="text-sm text-on-surface-variant">Managing scores for {scoreUser.full_name || scoreUser.id}</p>
+            </div>
+            <button type="button" onClick={() => setScoreUser(null)} className="rounded-lg bg-surface-container-low px-3 py-2 text-xs font-bold uppercase">Close</button>
+          </div>
+
+          {scoreError ? <p className="mb-4 text-sm font-semibold text-red-700">{scoreError}</p> : null}
+
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="bg-surface-container-low">
+                  <th className="px-4 py-3 text-xs font-extrabold uppercase tracking-[0.15em] text-on-surface-variant">Score</th>
+                  <th className="px-4 py-3 text-xs font-extrabold uppercase tracking-[0.15em] text-on-surface-variant">Played At</th>
+                  <th className="px-4 py-3 text-right text-xs font-extrabold uppercase tracking-[0.15em] text-on-surface-variant">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant/10">
+                {scoreBusy ? (
+                  <tr>
+                    <td className="px-4 py-4 text-sm text-on-surface-variant" colSpan={3}>Loading scores...</td>
+                  </tr>
+                ) : scores.length === 0 ? (
+                  <tr>
+                    <td className="px-4 py-4 text-sm text-on-surface-variant" colSpan={3}>No scores found for this subscriber.</td>
+                  </tr>
+                ) : (
+                  scores.map((row) => (
+                    <ScoreRow key={row.id} row={row} busy={scoreBusy} onSave={editScore} onDelete={removeScore} />
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
     </>
+  );
+}
+
+function ScoreRow({ row, busy, onSave, onDelete }) {
+  const [score, setScore] = useState(String(row.score || ""));
+  const [playedAt, setPlayedAt] = useState(new Date(row.played_at).toISOString().slice(0, 10));
+
+  return (
+    <tr>
+      <td className="px-4 py-3">
+        <input
+          type="number"
+          min="1"
+          max="45"
+          value={score}
+          onChange={(event) => setScore(event.target.value)}
+          className="w-24 rounded-lg bg-surface-container-low px-3 py-2 text-sm"
+        />
+      </td>
+      <td className="px-4 py-3">
+        <input
+          type="date"
+          value={playedAt}
+          onChange={(event) => setPlayedAt(event.target.value)}
+          className="rounded-lg bg-surface-container-low px-3 py-2 text-sm"
+          max={new Date().toISOString().slice(0, 10)}
+        />
+      </td>
+      <td className="px-4 py-3 text-right">
+        <div className="inline-flex gap-2">
+          <button type="button" disabled={busy} onClick={() => onSave(row.id, score, playedAt)} className="rounded-lg bg-primary px-3 py-2 text-[10px] font-bold uppercase text-white disabled:opacity-50">
+            Save
+          </button>
+          <button type="button" disabled={busy} onClick={() => onDelete(row.id)} className="rounded-lg bg-error px-3 py-2 text-[10px] font-bold uppercase text-white disabled:opacity-50">
+            Delete
+          </button>
+        </div>
+      </td>
+    </tr>
   );
 }

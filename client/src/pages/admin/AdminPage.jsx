@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { apiGet, apiPatch, apiPost } from "../../lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost } from "../../lib/api";
 import AdminShell from "./components/AdminShell";
 import CharitiesSection from "./components/CharitiesSection";
+import DrawSection from "./components/DrawSection";
 import OverviewSection from "./components/OverviewSection";
+import ReportsSection from "./components/ReportsSection";
 import UsersSection from "./components/UsersSection";
+import WinnersSection from "./components/WinnersSection";
 
 function monthIso(value) {
   return value ? `${value}-01` : undefined;
@@ -143,6 +146,33 @@ export default function AdminPage() {
 
     const payload = await apiGet("/api/admin/payouts?verificationStatus=pending", session.access_token);
     setPayoutQueue(payload.items || []);
+  }
+
+  async function loadSubscriberScores(userId) {
+    if (!session?.access_token) {
+      return [];
+    }
+
+    const payload = await apiGet(`/api/admin/subscribers/${userId}/scores`, session.access_token);
+    return payload.items || [];
+  }
+
+  async function updateSubscriberScore(userId, scoreId, body) {
+    if (!session?.access_token) {
+      return [];
+    }
+
+    const payload = await apiPatch(`/api/admin/subscribers/${userId}/scores/${scoreId}`, session.access_token, body);
+    return payload.items || [];
+  }
+
+  async function deleteSubscriberScore(userId, scoreId) {
+    if (!session?.access_token) {
+      return [];
+    }
+
+    const payload = await apiDelete(`/api/admin/subscribers/${userId}/scores/${scoreId}`, session.access_token);
+    return payload.items || [];
   }
 
   async function refreshAll() {
@@ -422,6 +452,30 @@ export default function AdminPage() {
     }
   }
 
+  async function deleteCharity(charityId) {
+    if (!session?.access_token) {
+      return;
+    }
+
+    const confirmed = window.confirm("Delete this charity permanently?");
+    if (!confirmed) {
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+
+    try {
+      await apiDelete(`/api/admin/charities/${charityId}`, session.access_token);
+      await loadCharities();
+      setMessage("Charity deleted.");
+    } catch (err) {
+      setError(err.message || "Failed to delete charity");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const stats = useMemo(() => {
     const totalUsers = subscribers.length;
     const totalPoolCents = Number(monthlyReport?.summary?.totalPoolCents || 0);
@@ -462,30 +516,15 @@ export default function AdminPage() {
     <AdminShell
       activeTab={activeTab}
       onTabChange={setActiveTab}
-      onCreateDraw={() => runDrawAction("publish", { preferNextMonth: true })}
-      busy={busy}
     >
       {activeTab === "overview" ? (
         <OverviewSection
-          busy={busy}
-          month={month}
-          setMonth={setMonth}
-          mode={mode}
-          setMode={setMode}
           stats={stats}
-          simulationPreview={simulationPreview}
-          winners={winners}
-          charities={charities}
-          payoutQueue={payoutQueue}
-          onRunSimulation={() => runDrawAction("simulate")}
-          onPublishDraw={() => runDrawAction("publish")}
-          onMarkPaid={markPaid}
-          onReviewWinner={reviewWinner}
           onTabChange={setActiveTab}
         />
       ) : null}
 
-      {activeTab === "users" ? (
+      {activeTab === "user" ? (
         <UsersSection
           subscribers={subscribers}
           search={subscriberSearch}
@@ -498,10 +537,28 @@ export default function AdminPage() {
           busy={busy}
           onRoleUpdate={updateSubscriberRole}
           onManageSubscription={manageSubscriberSubscription}
+          onLoadScores={loadSubscriberScores}
+          onUpdateScore={updateSubscriberScore}
+          onDeleteScore={deleteSubscriberScore}
         />
       ) : null}
 
-      {activeTab === "charities" ? (
+      {activeTab === "draw" ? (
+        <DrawSection
+          busy={busy}
+          month={month}
+          setMonth={setMonth}
+          mode={mode}
+          setMode={setMode}
+          stats={stats}
+          validation={validation}
+          simulationPreview={simulationPreview}
+          onRunSimulation={() => runDrawAction("simulate")}
+          onPublishDraw={() => runDrawAction("publish")}
+        />
+      ) : null}
+
+      {activeTab === "charity" ? (
         <CharitiesSection
           charities={charities}
           busy={busy}
@@ -513,6 +570,25 @@ export default function AdminPage() {
           setMetrics={setCharityMetrics}
           onCreateCharity={createCharity}
           onToggleCharity={toggleCharity}
+          onDeleteCharity={deleteCharity}
+        />
+      ) : null}
+
+      {activeTab === "winners" ? (
+        <WinnersSection
+          busy={busy}
+          winners={winners}
+          payoutQueue={payoutQueue}
+          onMarkPaid={markPaid}
+          onReviewWinner={reviewWinner}
+        />
+      ) : null}
+
+      {activeTab === "reports" ? (
+        <ReportsSection
+          stats={stats}
+          monthlyReport={monthlyReport}
+          previousReport={previousReport}
         />
       ) : null}
 

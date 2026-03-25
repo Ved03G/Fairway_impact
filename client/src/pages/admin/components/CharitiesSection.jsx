@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 function money(value) {
   return `$${Number(value || 0).toLocaleString()}`;
@@ -15,8 +15,19 @@ export default function CharitiesSection({
   setMetrics,
   onCreateCharity,
   onToggleCharity,
+  onDeleteCharity,
 }) {
   const distributedEstimate = useMemo(() => charities.length * 133000, [charities]);
+  const [editingCharity, setEditingCharity] = useState(null);
+  const [editDraft, setEditDraft] = useState({
+    name: "",
+    description: "",
+    imageUrl: "",
+    websiteUrl: "",
+    location: "",
+    isFeatured: false,
+    isActive: true,
+  });
 
   function updateDraft(key, value) {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -36,6 +47,30 @@ export default function CharitiesSection({
 
   function removeMetric(index) {
     setMetrics((current) => current.filter((_, idx) => idx !== index));
+  }
+
+  function startEdit(charity) {
+    setEditingCharity(charity);
+    setEditDraft({
+      name: charity.name || "",
+      description: charity.description || "",
+      imageUrl: charity.image_url || "",
+      websiteUrl: charity.website_url || "",
+      location: charity.location || "",
+      isFeatured: Boolean(charity.is_featured),
+      isActive: Boolean(charity.is_active),
+    });
+  }
+
+  async function submitEdit(event) {
+    event.preventDefault();
+
+    if (!editingCharity) {
+      return;
+    }
+
+    await onToggleCharity(editingCharity.id, editDraft);
+    setEditingCharity(null);
   }
 
   return (
@@ -109,11 +144,17 @@ export default function CharitiesSection({
                 </div>
 
                 <div className="flex flex-wrap gap-2 border-t border-outline-variant/10 pt-4">
+                  <button type="button" onClick={() => startEdit(charity)} disabled={busy} className="rounded-xl bg-surface-container-low px-4 py-2 text-xs font-bold uppercase disabled:opacity-50">
+                    Edit
+                  </button>
                   <button type="button" onClick={() => onToggleCharity(charity.id, { isFeatured: !charity.is_featured })} disabled={busy} className="rounded-xl bg-surface-container-low px-4 py-2 text-xs font-bold uppercase">
                     {charity.is_featured ? "Unfeature" : "Feature"}
                   </button>
                   <button type="button" onClick={() => onToggleCharity(charity.id, { isActive: !charity.is_active })} disabled={busy} className="rounded-xl bg-primary px-4 py-2 text-xs font-bold uppercase text-white">
                     {charity.is_active ? "Deactivate" : "Activate"}
+                  </button>
+                  <button type="button" onClick={() => onDeleteCharity(charity.id)} disabled={busy} className="rounded-xl bg-error px-4 py-2 text-xs font-bold uppercase text-white disabled:opacity-50">
+                    Delete
                   </button>
                 </div>
               </div>
@@ -211,6 +252,63 @@ export default function CharitiesSection({
               <div className="sticky bottom-0 flex gap-3 bg-white pt-4">
                 <button type="button" onClick={() => setOpenModal(false)} className="flex-1 rounded-xl border border-outline-variant/40 py-3 font-bold">Discard</button>
                 <button type="submit" disabled={busy} className="gradient-primary flex-2 rounded-xl py-3 font-bold text-white disabled:opacity-50">Publish Partner</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {editingCharity ? (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/35">
+          <div className="h-full w-full max-w-xl overflow-y-auto rounded-l-[2.5rem] bg-white p-8">
+            <div className="mb-6 flex items-center justify-between">
+              <h3 className="font-headline text-3xl font-extrabold tracking-tight">Edit Charity</h3>
+              <button type="button" onClick={() => setEditingCharity(null)} className="rounded-full bg-surface-container-low p-3">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <form onSubmit={submitEdit} className="space-y-5">
+              <div>
+                <label className="mb-2 block text-sm font-bold">Name</label>
+                <input required value={editDraft.name} onChange={(event) => setEditDraft((current) => ({ ...current, name: event.target.value }))} className="w-full rounded-xl bg-surface-container-low px-4 py-3" />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-bold">Description</label>
+                <textarea value={editDraft.description} onChange={(event) => setEditDraft((current) => ({ ...current, description: event.target.value }))} className="w-full rounded-xl bg-surface-container-low px-4 py-3" rows={4} />
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-bold">Image URL</label>
+                  <input value={editDraft.imageUrl} onChange={(event) => setEditDraft((current) => ({ ...current, imageUrl: event.target.value }))} className="w-full rounded-xl bg-surface-container-low px-4 py-3" />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-bold">Website URL</label>
+                  <input value={editDraft.websiteUrl} onChange={(event) => setEditDraft((current) => ({ ...current, websiteUrl: event.target.value }))} className="w-full rounded-xl bg-surface-container-low px-4 py-3" />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-bold">Location</label>
+                <input value={editDraft.location} onChange={(event) => setEditDraft((current) => ({ ...current, location: event.target.value }))} className="w-full rounded-xl bg-surface-container-low px-4 py-3" />
+              </div>
+
+              <div className="flex gap-5">
+                <label className="inline-flex items-center gap-2 text-sm font-semibold">
+                  <input type="checkbox" checked={editDraft.isFeatured} onChange={(event) => setEditDraft((current) => ({ ...current, isFeatured: event.target.checked }))} />
+                  Featured
+                </label>
+                <label className="inline-flex items-center gap-2 text-sm font-semibold">
+                  <input type="checkbox" checked={editDraft.isActive} onChange={(event) => setEditDraft((current) => ({ ...current, isActive: event.target.checked }))} />
+                  Active
+                </label>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button type="button" onClick={() => setEditingCharity(null)} className="flex-1 rounded-xl border border-outline-variant/40 py-3 font-bold">Cancel</button>
+                <button type="submit" disabled={busy} className="flex-1 rounded-xl bg-primary py-3 font-bold text-white disabled:opacity-50">Save Changes</button>
               </div>
             </form>
           </div>

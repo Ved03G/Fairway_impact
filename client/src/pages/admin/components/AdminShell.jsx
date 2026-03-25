@@ -3,11 +3,14 @@ import { signOut, useAuth } from "../../../context/AuthContext";
 
 const NAV_ITEMS = [
   { key: "overview", label: "Overview", icon: "dashboard" },
-  { key: "users", label: "Users", icon: "group" },
-  { key: "charities", label: "Charities", icon: "volunteer_activism" },
+  { key: "user", label: "User", icon: "group" },
+  { key: "draw", label: "Draw", icon: "casino" },
+  { key: "charity", label: "Charity", icon: "volunteer_activism" },
+  { key: "winners", label: "Winners", icon: "emoji_events" },
+  { key: "reports", label: "Reports", icon: "monitoring" },
 ];
 
-export default function AdminShell({ activeTab, onTabChange, onCreateDraw, children, busy }) {
+export default function AdminShell({ activeTab, onTabChange, children }) {
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -50,16 +53,6 @@ export default function AdminShell({ activeTab, onTabChange, onCreateDraw, child
         </nav>
 
         <div className="space-y-5 pt-6">
-          <button
-            type="button"
-            onClick={onCreateDraw}
-            disabled={busy}
-            className="gradient-primary flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold text-white shadow-lg shadow-[rgba(0,62,199,0.2)] disabled:opacity-50"
-          >
-            <span className="material-symbols-outlined text-sm">add</span>
-            Create New Draw
-          </button>
-
           <div className="rounded-xl bg-white/70 p-3 shadow-sm">
             <p className="text-xs font-bold">{user?.email || "Admin"}</p>
             <p className="text-[10px] text-on-surface-variant">Chief Curator</p>
