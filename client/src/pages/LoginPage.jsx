@@ -6,7 +6,7 @@ import { apiGet } from "../lib/api";
 import { formatInrFromCents } from "../lib/currency";
 import { assertSupabaseClient } from "../lib/supabase";
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000";
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || "http://localhost:4000").replace(/\/+$/, "");
 
 export default function LoginPage() {
   const navigate = useNavigate();

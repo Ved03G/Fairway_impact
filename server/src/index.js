@@ -13,10 +13,29 @@ import stripeRouter from "./routes/stripe.routes.js";
 import subscriptionsRouter from "./routes/subscriptions.routes.js";
 
 const app = express();
+const configuredOrigins = String(env.clientOrigin || "")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
 
 app.use(
   cors({
-    origin: env.clientOrigin,
+    origin: (origin, callback) => {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+
+      const normalizedOrigin = String(origin).trim().replace(/\/+$/, "");
+      const isAllowed = configuredOrigins.length === 0 || configuredOrigins.includes(normalizedOrigin);
+
+      if (isAllowed) {
+        callback(null, true);
+        return;
+      }
+
+      callback(new Error("CORS origin not allowed"));
+    },
     credentials: true,
     allowedHeaders: ["Content-Type", "Authorization"],
   }),
