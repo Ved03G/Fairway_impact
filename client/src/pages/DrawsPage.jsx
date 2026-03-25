@@ -274,6 +274,12 @@ export default function DrawsPage() {
   const latestEntry = (drawSummary?.entries || [])[0] || null;
   const latestWinner = (drawSummary?.winnings?.items || [])[0] || null;
   const latestDrawNumbers = latestPublicDraw?.drawn_numbers || [];
+  const publicOutcomeMessage = latestPublicDraw?.id ? (latestPublicWinners.length === 0
+    ? "No winners this month. Bigger jackpot next month!"
+    : latestPublicWinnerCounts.match5 === 0
+      ? "No 5-match winner this month. Jackpot rolled over."
+      : "Winners announced. Jackpot claimed this cycle.") : "";
+  const subscriberOutcomeMessage = drawSummary?.latestOutcome?.message || "";
   const participationStatus = !hasActiveSubscription
     ? "Not eligible - inactive subscription"
     : drawsEntered > 0
@@ -402,6 +408,9 @@ export default function DrawsPage() {
                   </Link>
                 )}
               </div>
+              {subscriberOutcomeMessage ? (
+                <p className="mt-4 rounded-lg bg-primary/10 p-3 text-xs font-semibold text-primary">{subscriberOutcomeMessage}</p>
+              ) : null}
             </div>
           </div>
         </section>
@@ -442,12 +451,21 @@ export default function DrawsPage() {
                 <p className="mt-1 text-xs text-on-surface-variant">
                   Match {latestWinner.match_tier} | Verification {latestWinner.verification_status} | Payout {latestWinner.payout_status}
                 </p>
+                <p className="mt-1 text-xs text-on-surface-variant">
+                  Shared with {Number(latestWinner.shared_with_count || 1)} winner{Number(latestWinner.shared_with_count || 1) === 1 ? "" : "s"}
+                </p>
               </>
             ) : (
               <p className="mt-2 text-sm text-on-surface-variant">No winnings yet.</p>
             )}
           </article>
         </section>
+
+        {publicOutcomeMessage ? (
+          <section className="rounded-2xl bg-primary/10 p-4 text-sm font-semibold text-primary">
+            {publicOutcomeMessage}
+          </section>
+        ) : null}
 
         <section>
           <div className="mb-10 flex flex-col justify-between gap-6 md:flex-row md:items-end">

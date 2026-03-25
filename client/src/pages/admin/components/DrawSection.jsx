@@ -10,6 +10,7 @@ export default function DrawSection({
   setMode,
   stats,
   validation,
+  winners,
   simulationPreview,
   onRunSimulation,
   onPublishDraw,
@@ -25,6 +26,15 @@ export default function DrawSection({
   const tier4Pool = Number(simulationPreview?.summary?.tiers?.match4PoolCents || validation?.prizePool?.tier_4_cents || 0);
   const tier3Pool = Number(simulationPreview?.summary?.tiers?.match3PoolCents || validation?.prizePool?.tier_3_cents || 0);
   const jackpotAvailable = Number(simulationPreview?.summary?.tiers?.match5JackpotAvailableCents || tier5Pool + previewRolloverIn);
+  const winnerList = Array.isArray(winners) ? winners : [];
+  const match5Winners = winnerList.filter((item) => item.match_tier === 5);
+  const match4Winners = winnerList.filter((item) => item.match_tier === 4);
+  const match3Winners = winnerList.filter((item) => item.match_tier === 3);
+  const match5Each = match5Winners.length > 0 ? Number(match5Winners[0]?.prize_cents || 0) : 0;
+  const match4Each = match4Winners.length > 0 ? Number(match4Winners[0]?.prize_cents || 0) : 0;
+  const match3Each = match3Winners.length > 0 ? Number(match3Winners[0]?.prize_cents || 0) : 0;
+  const noWinners = match3Winners.length + match4Winners.length + match5Winners.length === 0;
+  const onlyThreeMatch = match3Winners.length > 0 && match4Winners.length === 0 && match5Winners.length === 0;
 
   return (
     <>
@@ -128,6 +138,39 @@ export default function DrawSection({
             </p>
           </div>
         </div>
+      </section>
+
+      <section className="mt-8 rounded-2xl bg-surface-container-lowest p-6 shadow-sm">
+        <h2 className="font-headline text-2xl font-bold">Draw Summary</h2>
+        <p className="mt-1 text-sm text-on-surface-variant">Automatic payout snapshot for this month.</p>
+
+        <div className="mt-5 space-y-2 text-sm text-on-surface-variant">
+          <p>Total Pool: <strong className="text-on-surface">{money(previewBasePool)}</strong></p>
+          <p>
+            3-match: {match3Winners.length} winner{match3Winners.length === 1 ? "" : "s"}
+            {match3Winners.length > 0 ? `, ${money(match3Each)} each` : ""}
+          </p>
+          <p>
+            4-match: {match4Winners.length} winner{match4Winners.length === 1 ? "" : "s"}
+            {match4Winners.length > 0 ? `, ${money(match4Each)} each` : ""}
+          </p>
+          <p>
+            5-match: {match5Winners.length} winner{match5Winners.length === 1 ? "" : "s"}
+            {match5Winners.length > 0 ? `, ${money(match5Each)} each` : `, rollover ${money(Number(validation?.prizePool?.rollover_out_cents || 0))}`}
+          </p>
+        </div>
+
+        {noWinners ? (
+          <p className="mt-4 rounded-xl bg-primary/10 p-3 text-sm font-semibold text-primary">
+            No winners this month. Jackpot increased for next draw.
+          </p>
+        ) : null}
+
+        {onlyThreeMatch ? (
+          <p className="mt-4 rounded-xl bg-tertiary/10 p-3 text-sm font-semibold text-tertiary">
+            Only 3-match winners this month. Jackpot rolled over.
+          </p>
+        ) : null}
       </section>
     </>
   );

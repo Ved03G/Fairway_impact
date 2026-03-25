@@ -350,6 +350,8 @@ export default function DashboardPage() {
   const totalWon = Number(drawSummary?.winnings?.totalWonCents || 0) / 100;
   const impactDisplayValue = estimatedImpact + totalWon;
   const recentWinners = (drawSummary?.winnings?.items || []).slice(0, 2);
+  const latestOutcomeMessage = drawSummary?.latestOutcome?.message || "";
+  const latestWinner = recentWinners[0] || null;
 
   const drawCards = [
     {
@@ -760,6 +762,22 @@ export default function DashboardPage() {
                 </div>
               ))}
             </div>
+
+            {latestWinner ? (
+              <div className="rounded-xl bg-surface-container-lowest p-4">
+                <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Draw Result</p>
+                <p className="mt-2 text-sm text-on-surface-variant">
+                  You won ${(Number(latestWinner.prize_cents || 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })} on a {latestWinner.match_tier}-match tier.
+                </p>
+                <p className="mt-1 text-xs text-on-surface-variant">
+                  Shared with {Number(latestWinner.shared_with_count || 1)} winner{Number(latestWinner.shared_with_count || 1) === 1 ? "" : "s"}.
+                </p>
+              </div>
+            ) : null}
+
+            {latestOutcomeMessage ? (
+              <p className="rounded-xl bg-primary/10 p-3 text-sm font-semibold text-primary">{latestOutcomeMessage}</p>
+            ) : null}
           </div>
 
           <div className="relative flex flex-col justify-between overflow-hidden rounded-xl bg-primary p-8 text-white md:col-span-4">

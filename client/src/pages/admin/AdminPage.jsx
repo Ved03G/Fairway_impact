@@ -552,6 +552,7 @@ export default function AdminPage() {
           setMode={setMode}
           stats={stats}
           validation={validation}
+          winners={winners}
           simulationPreview={simulationPreview}
           onRunSimulation={() => runDrawAction("simulate")}
           onPublishDraw={() => runDrawAction("publish")}

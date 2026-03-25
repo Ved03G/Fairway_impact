@@ -263,6 +263,11 @@ export default function HomePage() {
                   ? `This month pool ${`$${(publicPoolCents / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`} • Jackpot ${`$${(publicJackpotCents / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`}`
                   : "Prize pool updates after first published draw"}
               </p>
+              {Number(latestPublicPrizePool?.rollover_out_cents || 0) > 0 ? (
+                <p className="text-xs font-semibold text-tertiary">
+                  No 5-match winner last draw. Rollover carried: ${`${(Number(latestPublicPrizePool.rollover_out_cents || 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
+                </p>
+              ) : null}
               {latestPublicDraw?.draw_month ? (
                 <p className="text-xs text-on-surface-variant">
                   Latest published draw: {new Date(latestPublicDraw.draw_month).toLocaleDateString(undefined, { month: "long", year: "numeric" })}

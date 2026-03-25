@@ -76,6 +76,36 @@ function firstOfMonthIso(input) {
   return month;
 }
 
+function buildOutcomeSummary({ winnerCounts, prizePool }) {
+  const match5 = Number(winnerCounts?.match5 || 0);
+  const match4 = Number(winnerCounts?.match4 || 0);
+  const match3 = Number(winnerCounts?.match3 || 0);
+  const totalWinners = match5 + match4 + match3;
+  const rolloverOutCents = Number(prizePool?.rollover_out_cents || 0);
+  const jackpotRolledOver = match5 === 0 && rolloverOutCents > 0;
+  const noWinners = totalWinners === 0;
+  const onlyThreeMatchWinners = match3 > 0 && match4 === 0 && match5 === 0;
+
+  let message = "Draw completed.";
+
+  if (noWinners) {
+    message = "No winners this month. Jackpot increased for next draw.";
+  } else if (onlyThreeMatchWinners) {
+    message = "Only 3-match winners this month. Jackpot rolled over.";
+  } else if (jackpotRolledOver) {
+    message = "No 5-match winner this month. Jackpot rolled over to next draw.";
+  }
+
+  return {
+    totalWinners,
+    noWinners,
+    onlyThreeMatchWinners,
+    jackpotRolledOver,
+    rolloverOutCents,
+    message,
+  };
+}
+
 async function attachProofAccessUrls(winners) {
   if (!Array.isArray(winners) || winners.length === 0) {
     return [];
@@ -158,7 +188,9 @@ drawsRouter.get("/public/latest", async (_req, res) => {
     match3: list.filter((item) => item.match_tier === 3).length,
   };
 
-  return res.status(200).json({ draw, prizePool: prizePool || null, winners: list, winnerCounts });
+  const outcome = buildOutcomeSummary({ winnerCounts, prizePool: prizePool || null });
+
+  return res.status(200).json({ draw, prizePool: prizePool || null, winners: list, winnerCounts, outcome });
 });
 
 drawsRouter.get("/me", requireAuth, async (req, res) => {
@@ -204,18 +236,53 @@ drawsRouter.get("/me", requireAuth, async (req, res) => {
 
   const winnersWithUrls = await attachProofAccessUrls(winners || []);
 
-  const totalWonCents = winnersWithUrls.reduce((sum, winner) => sum + Number(winner.prize_cents || 0), 0);
+  const drawIds = [...new Set((winnersWithUrls || []).map((item) => item.draw_id).filter(Boolean))];
+  let tierCountsByDraw = new Map();
+
+  if (drawIds.length > 0) {
+    const { data: relatedWinners } = await db
+      .from("winners")
+      .select("draw_id,match_tier")
+      .in("draw_id", drawIds);
+
+    tierCountsByDraw = (relatedWinners || []).reduce((map, row) => {
+      const key = `${row.draw_id}:${row.match_tier}`;
+      map.set(key, (map.get(key) || 0) + 1);
+      return map;
+    }, new Map());
+  }
+
+  const enrichedWinnings = winnersWithUrls.map((winner) => ({
+    ...winner,
+    shared_with_count: tierCountsByDraw.get(`${winner.draw_id}:${winner.match_tier}`) || 1,
+  }));
+
+  const totalWonCents = enrichedWinnings.reduce((sum, winner) => sum + Number(winner.prize_cents || 0), 0);
 
   let latestPrizePool = null;
+  let latestWinnerCounts = { match5: 0, match4: 0, match3: 0 };
+  let latestOutcome = null;
 
   if (latestPublishedDraw?.id) {
-    const { data } = await db
-      .from("prize_pools")
-      .select("*")
-      .eq("draw_id", latestPublishedDraw.id)
-      .maybeSingle();
+    const [{ data: poolData }, { data: latestWinners }] = await Promise.all([
+      db
+        .from("prize_pools")
+        .select("*")
+        .eq("draw_id", latestPublishedDraw.id)
+        .maybeSingle(),
+      db
+        .from("winners")
+        .select("match_tier")
+        .eq("draw_id", latestPublishedDraw.id),
+    ]);
 
-    latestPrizePool = data || null;
+    latestPrizePool = poolData || null;
+    latestWinnerCounts = {
+      match5: (latestWinners || []).filter((item) => item.match_tier === 5).length,
+      match4: (latestWinners || []).filter((item) => item.match_tier === 4).length,
+      match3: (latestWinners || []).filter((item) => item.match_tier === 3).length,
+    };
+    latestOutcome = buildOutcomeSummary({ winnerCounts: latestWinnerCounts, prizePool: latestPrizePool });
   }
 
   return res.status(200).json({
@@ -225,11 +292,13 @@ drawsRouter.get("/me", requireAuth, async (req, res) => {
     },
     winnings: {
       totalWonCents,
-      items: winnersWithUrls,
+      items: enrichedWinnings,
     },
     entries: entries || [],
     latestPublished: latestPublishedDraw || null,
     latestPrizePool,
+    latestWinnerCounts,
+    latestOutcome,
   });
 });
 
