@@ -3,11 +3,11 @@ import { signOut, useAuth } from "../../../context/AuthContext";
 
 const NAV_ITEMS = [
   { key: "overview", label: "Overview", icon: "dashboard" },
-  { key: "user", label: "User", icon: "group" },
-  { key: "draw", label: "Draw", icon: "casino" },
-  { key: "charity", label: "Charity", icon: "volunteer_activism" },
+  { key: "user", label: "Users", icon: "group" },
+  { key: "draw", label: "Draw Management", icon: "casino" },
+  { key: "charity", label: "Charities", icon: "volunteer_activism" },
   { key: "winners", label: "Winners", icon: "emoji_events" },
-  { key: "reports", label: "Reports", icon: "monitoring" },
+  { key: "reports", label: "Analytics", icon: "monitoring" },
 ];
 
 export default function AdminShell({ activeTab, onTabChange, children }) {

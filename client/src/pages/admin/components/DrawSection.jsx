@@ -16,6 +16,7 @@ export default function DrawSection({
   onPublishDraw,
 }) {
   const checks = validation?.checks || {};
+  const monthAlreadyPublished = Boolean(checks.published);
   const monthLabel = validation?.month
     ? new Date(validation.month).toLocaleDateString(undefined, { month: "long", year: "numeric" })
     : "Selected Month";
@@ -65,7 +66,7 @@ export default function DrawSection({
               <button type="button" onClick={onRunSimulation} disabled={busy} className="rounded-xl bg-surface-container-high py-3 text-sm font-bold disabled:opacity-50">
                 Run Simulation
               </button>
-              <button type="button" onClick={onPublishDraw} disabled={busy} className="gradient-primary rounded-xl py-3 text-sm font-bold text-white disabled:opacity-50">
+              <button type="button" onClick={onPublishDraw} disabled={busy || monthAlreadyPublished} className="gradient-primary rounded-xl py-3 text-sm font-bold text-white disabled:opacity-50">
                 Publish Draw
               </button>
             </div>
@@ -73,6 +74,11 @@ export default function DrawSection({
             <p className="text-xs text-on-surface-variant">
               Simulation is preview-only and never saved. Publish is the only final write action.
             </p>
+            {monthAlreadyPublished ? (
+              <p className="text-xs font-semibold text-amber-700">
+                Draw already published for this month. Choose another month to publish.
+              </p>
+            ) : null}
           </div>
         </article>
 

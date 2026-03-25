@@ -234,15 +234,30 @@ adminRouter.patch("/subscribers/:userId", requireAuth, requireAdmin, async (req,
     return res.status(500).json({ error: "Supabase is not configured" });
   }
 
-  const role = String(req.body?.role || "").trim().toLowerCase();
+  const updates = {};
 
-  if (!["subscriber", "admin"].includes(role)) {
-    return res.status(400).json({ error: "role must be subscriber or admin" });
+  if (typeof req.body?.role === "string") {
+    const role = String(req.body.role).trim().toLowerCase();
+
+    if (!["subscriber", "admin"].includes(role)) {
+      return res.status(400).json({ error: "role must be subscriber or admin" });
+    }
+
+    updates.role = role;
+  }
+
+  if (typeof req.body?.fullName === "string") {
+    const fullName = String(req.body.fullName).trim();
+    updates.full_name = fullName || null;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return res.status(400).json({ error: "No valid fields to update" });
   }
 
   const { data, error } = await db
     .from("profiles")
-    .update({ role })
+    .update(updates)
     .eq("id", req.params.userId)
     .select("id,full_name,role,updated_at")
     .single();
@@ -251,7 +266,7 @@ adminRouter.patch("/subscribers/:userId", requireAuth, requireAdmin, async (req,
     return res.status(500).json({ error: error.message });
   }
 
-  return res.status(200).json({ message: "Subscriber role updated", profile: data });
+  return res.status(200).json({ message: "Subscriber updated", profile: data });
 });
 
 adminRouter.post("/subscribers/:userId/subscription/cancel", requireAuth, requireAdmin, async (req, res) => {
@@ -743,6 +758,46 @@ adminRouter.get("/reports/monthly", requireAuth, requireAdmin, async (req, res) 
     prizePool: prizePool || null,
     winners,
     charityTotals,
+  });
+});
+
+adminRouter.get("/activity-summary", requireAuth, requireAdmin, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const [
+    { count: drawsPublishedByAdmin, error: drawsError },
+    { count: winnersReviewedByAdmin, error: reviewedError },
+    { count: paidWinnersTotal, error: paidError },
+  ] = await Promise.all([
+    db
+      .from("draws")
+      .select("id", { head: true, count: "exact" })
+      .eq("status", "published")
+      .eq("created_by", req.user.id),
+    db
+      .from("winners")
+      .select("id", { head: true, count: "exact" })
+      .eq("reviewed_by", req.user.id),
+    db
+      .from("winners")
+      .select("id", { head: true, count: "exact" })
+      .eq("payout_status", "paid"),
+  ]);
+
+  if (drawsError || reviewedError || paidError) {
+    return res.status(500).json({ error: drawsError?.message || reviewedError?.message || paidError?.message });
+  }
+
+  return res.status(200).json({
+    summary: {
+      drawsPublishedByAdmin: Number(drawsPublishedByAdmin || 0),
+      winnersReviewedByAdmin: Number(winnersReviewedByAdmin || 0),
+      paidWinnersTotal: Number(paidWinnersTotal || 0),
+    },
   });
 });
 

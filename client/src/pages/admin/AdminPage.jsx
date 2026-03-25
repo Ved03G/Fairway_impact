@@ -356,6 +356,25 @@ export default function AdminPage() {
     }
   }
 
+  async function updateSubscriberProfile(userId, updates) {
+    if (!session?.access_token) {
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+
+    try {
+      await apiPatch(`/api/admin/subscribers/${userId}`, session.access_token, updates);
+      await loadSubscribers();
+      setMessage("Subscriber profile updated.");
+    } catch (err) {
+      setError(err.message || "Failed to update subscriber profile");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function manageSubscriberSubscription(userId, action, planType) {
     if (!session?.access_token) {
       return;
@@ -551,6 +570,7 @@ export default function AdminPage() {
           onApplyFilters={loadSubscribers}
           busy={busy}
           onRoleUpdate={updateSubscriberRole}
+          onProfileUpdate={updateSubscriberProfile}
           onManageSubscription={manageSubscriberSubscription}
           onLoadScores={loadSubscriberScores}
           onUpdateScore={updateSubscriberScore}

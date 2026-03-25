@@ -33,6 +33,7 @@ export default function UsersSection({
   onApplyFilters,
   busy,
   onRoleUpdate,
+  onProfileUpdate,
   onManageSubscription,
   onLoadScores,
   onUpdateScore,
@@ -227,6 +228,22 @@ export default function UsersSection({
                         <div className="inline-flex flex-wrap justify-end gap-2">
                           <button type="button" onClick={() => onRoleUpdate(item.id, "subscriber")} disabled={busy} className="rounded-lg bg-surface-container-low px-3 py-2 text-[10px] font-bold uppercase">Set Subscriber</button>
                           <button type="button" onClick={() => onRoleUpdate(item.id, "admin")} disabled={busy} className="rounded-lg bg-primary px-3 py-2 text-[10px] font-bold uppercase text-white">Set Admin</button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextName = window.prompt("Update full name", item.full_name || "");
+
+                              if (nextName === null) {
+                                return;
+                              }
+
+                              onProfileUpdate(item.id, { fullName: nextName });
+                            }}
+                            disabled={busy}
+                            className="rounded-lg bg-surface-container-low px-3 py-2 text-[10px] font-bold uppercase"
+                          >
+                            Edit Profile
+                          </button>
                           {cancelAtPeriodEnd ? (
                             <button
                               type="button"
