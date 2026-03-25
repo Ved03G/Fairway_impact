@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { apiDelete, apiGet, apiPatch, apiPost } from "../../lib/api";
 import AdminShell from "./components/AdminShell";
@@ -37,7 +38,8 @@ function nextMonth(yyyyMm) {
 
 export default function AdminPage() {
   const { session } = useAuth();
-  const [activeTab, setActiveTab] = useState("overview");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(searchParams.get("tab") || "overview");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -73,6 +75,20 @@ export default function AdminPage() {
     primaryFocus: "Education",
   });
   const [charityMetrics, setCharityMetrics] = useState([{ name: "", unit: "" }]);
+
+  useEffect(() => {
+    const nextTab = searchParams.get("tab") || "overview";
+    setActiveTab(nextTab);
+  }, [searchParams]);
+
+  function handleTabChange(nextTab) {
+    setActiveTab(nextTab);
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      params.set("tab", nextTab);
+      return params;
+    });
+  }
 
   async function loadOverview() {
     if (!session?.access_token) {
@@ -549,12 +565,12 @@ export default function AdminPage() {
   return (
     <AdminShell
       activeTab={activeTab}
-      onTabChange={setActiveTab}
+      onTabChange={handleTabChange}
     >
       {activeTab === "overview" ? (
         <OverviewSection
           stats={stats}
-          onTabChange={setActiveTab}
+          onTabChange={handleTabChange}
         />
       ) : null}
 

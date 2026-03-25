@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { env } from "../config/env.js";
 import { evaluateSubscriptionAccess } from "./subscriptionAccess.js";
+import { buildImpactWeightedScoreMap, computeImpactWeight } from "./impactWeighting.js";
 
 const MIN_SCORE = 1;
 const MAX_SCORE = 45;
@@ -91,6 +92,32 @@ function generateWeightedNumbers(freqMap) {
   }
 
   return [...picked].sort((a, b) => a - b);
+}
+
+function generateImpactWeightedNumbers(weightMap) {
+  const entries = [...weightMap.entries()].map(([score, weight]) => ({ score: Number(score), weight: Number(weight) }));
+
+  if (entries.length < 5) {
+    return uniqueRandomNumbers(5);
+  }
+
+  const selected = new Set();
+
+  while (selected.size < 5) {
+    const remaining = entries.filter((item) => !selected.has(item.score));
+    if (remaining.length === 0) {
+      break;
+    }
+
+    const picked = weightedPick(remaining, (item) => item.weight);
+    selected.add(picked.score);
+  }
+
+  while (selected.size < 5) {
+    selected.add(uniqueRandomNumbers(1)[0]);
+  }
+
+  return [...selected].sort((a, b) => a - b);
 }
 
 function normalizePlayerNumbers(scores, userId) {
@@ -202,8 +229,62 @@ async function fetchLatestScoresForUser(db, userId) {
   return data || [];
 }
 
+async function fetchContributionPercentMap(db, userIds) {
+  if (!userIds.length) {
+    return new Map();
+  }
+
+  const { data, error } = await db
+    .from("user_charity_preferences")
+    .select("user_id,contribution_percent")
+    .in("user_id", userIds);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return new Map((data || []).map((row) => [row.user_id, Number(row.contribution_percent || 10)]));
+}
+
+async function fetchRecentDonationTotalsMap(db, userIds, sinceIso) {
+  if (!userIds.length) {
+    return new Map();
+  }
+
+  let query = db
+    .from("independent_donations")
+    .select("user_id,amount_cents")
+    .in("user_id", userIds);
+
+  if (sinceIso) {
+    query = query.gte("donated_at", sinceIso);
+  }
+
+  const { data, error } = await query;
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const map = new Map();
+
+  for (const row of data || []) {
+    const userId = row.user_id;
+    const amount = Number(row.amount_cents || 0);
+    map.set(userId, (map.get(userId) || 0) + amount);
+  }
+
+  return map;
+}
+
 async function buildDrawContext(db, drawNumbers) {
   const subscribers = await fetchActiveSubscriberBase(db);
+  const userIds = subscribers.map((sub) => sub.user_id);
+  const ninetyDaysAgo = new Date(Date.now() - (90 * 24 * 60 * 60 * 1000)).toISOString();
+  const [contributionByUser, donationsByUser] = await Promise.all([
+    fetchContributionPercentMap(db, userIds),
+    fetchRecentDonationTotalsMap(db, userIds, ninetyDaysAgo),
+  ]);
 
   const entries = [];
   const freqMap = new Map();
@@ -222,6 +303,13 @@ async function buildDrawContext(db, drawNumbers) {
 
     const playerNumbers = normalizePlayerNumbers(scores, sub.user_id);
     const matched = countMatches(playerNumbers, drawNumbers);
+    const contributionPercent = Number(contributionByUser.get(sub.user_id) ?? 10);
+    const recentDonationCents = Number(donationsByUser.get(sub.user_id) || 0);
+    const impact = computeImpactWeight({
+      subscriptionAmountCents: Number(sub.amount_cents || 0),
+      contributionPercent,
+      recentDonationCents,
+    });
 
     entries.push({
       user_id: sub.user_id,
@@ -229,6 +317,11 @@ async function buildDrawContext(db, drawNumbers) {
       matched_count: matched,
       eligible: scores.length > 0,
       amount_cents: sub.amount_cents,
+      impact_score: impact.score,
+      impact_weight: impact.weight,
+      contribution_percent: contributionPercent,
+      recent_donation_cents: recentDonationCents,
+      impact_breakdown: impact.breakdown,
     });
   }
 
@@ -259,7 +352,12 @@ export async function runDraw({ db, mode, monthValue, createdBy, persist, number
     numbers = normalizeAndValidateNumbers(inputNumbers);
   } else if (normalizedMode === "weighted") {
     const { entries, freqMap } = await buildDrawContext(db, uniqueRandomNumbers(5));
-    numbers = entries.length > 0 ? generateWeightedNumbers(freqMap) : uniqueRandomNumbers(5);
+    const impactMap = buildImpactWeightedScoreMap(entries);
+    numbers = impactMap.size >= 5
+      ? generateImpactWeightedNumbers(impactMap)
+      : entries.length > 0
+        ? generateWeightedNumbers(freqMap)
+        : uniqueRandomNumbers(5);
   } else {
     numbers = uniqueRandomNumbers(5);
   }
@@ -277,6 +375,10 @@ export async function runDraw({ db, mode, monthValue, createdBy, persist, number
 
   const contributionPercent = Number.isFinite(env.prizePoolPercent) ? env.prizePoolPercent : 20;
   const basePoolCents = toCents((totalSubscriptionCents * contributionPercent) / 100);
+  const totalImpactWeight = context.entries.reduce((sum, entry) => sum + Number(entry.impact_weight || 1), 0);
+  const averageImpactScore = context.entries.length > 0
+    ? Number((context.entries.reduce((sum, entry) => sum + Number(entry.impact_score || 0), 0) / context.entries.length).toFixed(4))
+    : 0;
 
   const currentMonthStart = monthStart(drawMonth).toISOString().slice(0, 10);
 
@@ -321,6 +423,11 @@ export async function runDraw({ db, mode, monthValue, createdBy, persist, number
       },
       summary: {
         mode: normalizedMode,
+        algorithm: {
+          key: normalizedMode === "weighted" ? "weighted_impact" : "pure_random",
+          totalImpactWeight,
+          averageImpactScore,
+        },
         numbers,
         activeSubscriberCount,
         contributionPercent,
@@ -354,6 +461,10 @@ export async function runDraw({ db, mode, monthValue, createdBy, persist, number
             user_id: entry.user_id,
             matched_count: entry.matched_count,
             player_numbers: entry.player_numbers,
+            impact_weight: entry.impact_weight,
+            impact_score: entry.impact_score,
+            contribution_percent: entry.contribution_percent,
+            recent_donation_cents: entry.recent_donation_cents,
           })),
       },
     };
@@ -431,6 +542,11 @@ export async function runDraw({ db, mode, monthValue, createdBy, persist, number
     draw: drawRow,
     summary: {
       mode: normalizedMode,
+      algorithm: {
+        key: normalizedMode === "weighted" ? "weighted_impact" : "pure_random",
+        totalImpactWeight,
+        averageImpactScore,
+      },
       numbers,
       activeSubscriberCount,
       contributionPercent,

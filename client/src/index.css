@@ -50,6 +50,26 @@ textarea {
   transition: box-shadow 180ms ease, transform 180ms ease, background-color 180ms ease, color 180ms ease;
 }
 
+a[href],
+button:not(:disabled),
+input[type="button"]:not(:disabled),
+input[type="submit"]:not(:disabled),
+input[type="reset"]:not(:disabled),
+select:not(:disabled),
+summary,
+[role="button"]:not([aria-disabled="true"]),
+.cursor-pointer {
+  cursor: pointer;
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
 :focus-visible {
   outline: 3px solid rgba(0, 82, 255, 0.35);
   outline-offset: 2px;

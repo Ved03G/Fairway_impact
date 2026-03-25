@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import UserTopNav from "../components/UserTopNav";
 import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPatch, apiPost } from "../lib/api";
 import { assertSupabaseClient } from "../lib/supabase";
+import AdminShell from "./admin/components/AdminShell";
 
 function statusLabel(value) {
   const status = String(value || "inactive").toLowerCase();
@@ -25,6 +27,7 @@ function statusLabel(value) {
 
 export default function ProfilePage() {
   const { session, isAdmin } = useAuth();
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("subscriber");
   const [createdAt, setCreatedAt] = useState("");
@@ -269,7 +272,8 @@ export default function ProfilePage() {
 
   if (isAdmin) {
     return (
-      <main className="mx-auto min-h-screen w-full max-w-6xl px-6 pb-10 pt-16 md:px-8">
+      <AdminShell activeTab="" onTabChange={(tab) => navigate(`/admin?tab=${tab}`)}>
+        <div className="mx-auto min-h-full w-full max-w-6xl px-0 pb-10 pt-2 md:px-2">
         <header className="mb-8">
           <h1 className="font-headline text-4xl font-black tracking-tight text-on-surface">Admin Profile</h1>
           <p className="mt-1 text-sm text-on-surface-variant">Identity, permissions, and admin activity controls.</p>
@@ -352,7 +356,8 @@ export default function ProfilePage() {
 
         {error ? <p className="mt-6 text-sm font-semibold text-red-700">{error}</p> : null}
         {message ? <p className="mt-2 text-sm font-semibold text-emerald-700">{message}</p> : null}
-      </main>
+        </div>
+      </AdminShell>
     );
   }
 

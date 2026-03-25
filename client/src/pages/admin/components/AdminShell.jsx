@@ -38,7 +38,7 @@ export default function AdminShell({ activeTab, onTabChange, children }) {
               <button
                 key={item.key}
                 type="button"
-                onClick={() => onTabChange(item.key)}
+                onClick={() => onTabChange?.(item.key)}
                 className={`flex w-full items-center gap-3 rounded-r-full px-4 py-3 text-left text-sm font-semibold transition-all ${
                   active
                     ? "bg-surface-container-lowest text-primary shadow-sm"
@@ -58,8 +58,9 @@ export default function AdminShell({ activeTab, onTabChange, children }) {
             <p className="text-[10px] text-on-surface-variant">Chief Curator</p>
           </div>
 
-          <Link to="/admin/profile" className="block text-xs font-bold text-on-surface-variant hover:text-primary">
-            Profile Settings
+          <Link to="/admin/profile" className="inline-flex items-center gap-1 text-xs font-bold text-on-surface-variant underline decoration-transparent underline-offset-4 transition hover:text-primary hover:decoration-primary">
+            <span>Profile Settings</span>
+            <span aria-hidden="true">&gt;</span>
           </Link>
 
           <button type="button" onClick={handleAdminLogout} className="w-full rounded-xl bg-[#b91c1c] px-3 py-2 text-xs font-bold uppercase tracking-widest text-white hover:bg-[#991b1b]">

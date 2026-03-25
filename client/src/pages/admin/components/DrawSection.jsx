@@ -90,6 +90,14 @@ export default function DrawSection({
               <p className="text-xs font-bold uppercase tracking-widest text-primary">Preview Ready</p>
               <p className="text-sm text-on-surface-variant">Numbers: {(simulationPreview.numbers || []).join(", ")}</p>
               <p className="text-sm text-on-surface-variant">
+                Algorithm: {simulationPreview.summary?.algorithm?.key === "weighted_impact" ? "Weighted Impact" : "Pure Random"}
+              </p>
+              {simulationPreview.summary?.algorithm?.key === "weighted_impact" ? (
+                <p className="text-sm text-on-surface-variant">
+                  Impact score avg: {Number(simulationPreview.summary?.algorithm?.averageImpactScore || 0).toFixed(3)} | Total weight: {Number(simulationPreview.summary?.algorithm?.totalImpactWeight || 0).toLocaleString()}
+                </p>
+              ) : null}
+              <p className="text-sm text-on-surface-variant">
                 Winners summary: Match3 {simulationPreview.summary?.winners?.match3 || 0}, Match4 {simulationPreview.summary?.winners?.match4 || 0}, Match5 {simulationPreview.summary?.winners?.match5 || 0}
               </p>
               <p className="text-sm text-on-surface-variant">Projected Pool: {money(simulationPreview.summary?.basePoolCents || 0)}</p>
