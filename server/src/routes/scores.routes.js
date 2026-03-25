@@ -1,13 +1,43 @@
-import { randomUUID } from "node:crypto";
 import { Router } from "express";
+import { getSupabaseAdminClient, getSupabaseClient } from "../config/supabase.js";
 import { requireAuth } from "../middleware/requireAuth.js";
-import { addUserScore, listUserScores } from "../store/mockScoreStore.js";
+import { ensureProfileForUser } from "../services/userProfileSync.js";
 import { validateScorePayload } from "../utils/scoreValidation.js";
 
 const scoresRouter = Router();
 
-scoresRouter.get("/", requireAuth, (req, res) => {
-  const items = listUserScores(req.user.id);
+function getDbClient() {
+  return getSupabaseAdminClient() || getSupabaseClient();
+}
+
+function toScoreResponseRow(row) {
+  return {
+    id: row.id,
+    score: row.score,
+    playedAt: row.played_at,
+    createdAt: row.created_at,
+  };
+}
+
+scoresRouter.get("/", requireAuth, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const { data, error } = await db
+    .from("scores")
+    .select("id,score,played_at,created_at")
+    .eq("user_id", req.user.id)
+    .order("played_at", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  const items = (data || []).map(toScoreResponseRow);
 
   res.status(200).json({
     count: items.length,
@@ -15,21 +45,48 @@ scoresRouter.get("/", requireAuth, (req, res) => {
   });
 });
 
-scoresRouter.post("/", requireAuth, (req, res) => {
+scoresRouter.post("/", requireAuth, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
   const validation = validateScorePayload(req.body);
 
   if (!validation.ok) {
     return res.status(400).json({ error: validation.error });
   }
 
-  const entry = {
-    id: randomUUID(),
-    score: validation.value.score,
-    playedAt: validation.value.playedAt,
-    createdAt: new Date().toISOString(),
-  };
+  const profileResult = await ensureProfileForUser(req.user);
 
-  const items = addUserScore(req.user.id, entry);
+  if (!profileResult.ok) {
+    return res.status(500).json({ error: `Unable to ensure user profile: ${profileResult.reason}` });
+  }
+
+  const playedAt = String(validation.value.playedAt).slice(0, 10);
+  const { error: insertError } = await db.from("scores").insert({
+    user_id: req.user.id,
+    score: validation.value.score,
+    played_at: playedAt,
+  });
+
+  if (insertError) {
+    return res.status(500).json({ error: insertError.message });
+  }
+
+  const { data: latestScores, error: listError } = await db
+    .from("scores")
+    .select("id,score,played_at,created_at")
+    .eq("user_id", req.user.id)
+    .order("played_at", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (listError) {
+    return res.status(500).json({ error: listError.message });
+  }
+
+  const items = (latestScores || []).map(toScoreResponseRow);
 
   return res.status(201).json({
     message: "Score saved",

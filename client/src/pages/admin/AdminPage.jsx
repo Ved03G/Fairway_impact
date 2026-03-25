@@ -21,6 +21,17 @@ function previousMonth(yyyyMm) {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+function nextMonth(yyyyMm) {
+  if (!yyyyMm) {
+    return "";
+  }
+
+  const [year, month] = yyyyMm.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, 1));
+  date.setUTCMonth(date.getUTCMonth() + 1);
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
 export default function AdminPage() {
   const { session } = useAuth();
   const [activeTab, setActiveTab] = useState("overview");
@@ -161,10 +172,16 @@ export default function AdminPage() {
     refreshAll();
   }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function runDrawAction(action) {
+  async function runDrawAction(action, options = {}) {
     if (!session?.access_token) {
       return;
     }
+
+    const currentMonth = new Date().toISOString().slice(0, 7);
+    const selectedMonth = month || "";
+    const targetMonth = options.preferNextMonth
+      ? nextMonth(selectedMonth || currentMonth)
+      : selectedMonth;
 
     setBusy(true);
     setError("");
@@ -173,12 +190,38 @@ export default function AdminPage() {
     try {
       const payload = await apiPost(`/api/draws/${action}`, session.access_token, {
         mode,
-        month: monthIso(month),
+        month: monthIso(targetMonth),
       });
+
+      if (targetMonth && targetMonth !== month) {
+        setMonth(targetMonth);
+      }
+
       setMessage(payload.message || `${action} completed`);
       await Promise.all([loadOverview(), loadValidation(), loadMonthlyReport(), loadPayoutQueue()]);
     } catch (err) {
-      setError(err.message || `${action} failed`);
+      const errMessage = err.message || `${action} failed`;
+
+      if (
+        action === "publish"
+        && /already published/i.test(errMessage)
+      ) {
+        try {
+          const retryMonth = nextMonth(targetMonth || selectedMonth || currentMonth);
+          const retryPayload = await apiPost("/api/draws/publish", session.access_token, {
+            mode,
+            month: monthIso(retryMonth),
+          });
+
+          setMonth(retryMonth);
+          setMessage(retryPayload.message || `publish completed for ${retryMonth}`);
+          await Promise.all([loadOverview(), loadValidation(), loadMonthlyReport(), loadPayoutQueue()]);
+        } catch (retryError) {
+          setError(retryError.message || "publish failed");
+        }
+      } else {
+        setError(errMessage);
+      }
     } finally {
       setBusy(false);
     }
@@ -354,7 +397,7 @@ export default function AdminPage() {
     <AdminShell
       activeTab={activeTab}
       onTabChange={setActiveTab}
-      onCreateDraw={() => runDrawAction("publish")}
+      onCreateDraw={() => runDrawAction("publish", { preferNextMonth: true })}
       busy={busy}
     >
       {activeTab === "overview" ? (
