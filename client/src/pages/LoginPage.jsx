@@ -47,6 +47,12 @@ export default function LoginPage() {
         Use your Supabase auth credentials to access subscriber features.
       </p>
 
+      {location.state?.from === "/admin" || location.state?.denied === "admin" ? (
+        <p className="mt-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
+          Admin access is restricted to emails configured in server ADMIN_EMAILS. Sign in with an authorized admin account.
+        </p>
+      ) : null}
+
       {!hasSupabase && (
         <p className="mt-4 rounded-lg bg-amber-100 p-3 text-sm text-amber-800">
           Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY first.

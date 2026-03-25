@@ -10,7 +10,7 @@ function navClassName({ isActive }) {
 }
 
 export default function AppLayout() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const location = useLocation();
 
   if (
@@ -40,9 +40,11 @@ export default function AppLayout() {
           <NavLink to="/charities" className={navClassName}>
             Charities
           </NavLink>
-          <NavLink to="/admin" className={navClassName}>
-            Admin
-          </NavLink>
+          {isAdmin ? (
+            <NavLink to="/admin" className={navClassName}>
+              Admin
+            </NavLink>
+          ) : null}
           {!user ? (
             <NavLink to="/login" className={navClassName}>
               Login

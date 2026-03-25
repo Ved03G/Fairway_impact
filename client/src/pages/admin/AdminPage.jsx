@@ -1,0 +1,413 @@
+import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "../../context/AuthContext";
+import { apiGet, apiPatch, apiPost } from "../../lib/api";
+import AdminShell from "./components/AdminShell";
+import CharitiesSection from "./components/CharitiesSection";
+import OverviewSection from "./components/OverviewSection";
+import UsersSection from "./components/UsersSection";
+
+function monthIso(value) {
+  return value ? `${value}-01` : undefined;
+}
+
+function previousMonth(yyyyMm) {
+  if (!yyyyMm) {
+    return "";
+  }
+
+  const [year, month] = yyyyMm.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, 1));
+  date.setUTCMonth(date.getUTCMonth() - 1);
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+export default function AdminPage() {
+  const { session } = useAuth();
+  const [activeTab, setActiveTab] = useState("overview");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const [mode, setMode] = useState("weighted");
+  const [month, setMonth] = useState("");
+
+  const [overview, setOverview] = useState(null);
+  const [validation, setValidation] = useState(null);
+  const [monthlyReport, setMonthlyReport] = useState(null);
+  const [previousReport, setPreviousReport] = useState(null);
+  const [subscribers, setSubscribers] = useState([]);
+  const [charities, setCharities] = useState([]);
+  const [payoutQueue, setPayoutQueue] = useState([]);
+
+  const [subscriberSearch, setSubscriberSearch] = useState("");
+  const [subscriberRoleFilter, setSubscriberRoleFilter] = useState("");
+  const [subscriberStatusFilter, setSubscriberStatusFilter] = useState("");
+
+  const [openCreateCharity, setOpenCreateCharity] = useState(false);
+  const [charityDraft, setCharityDraft] = useState({
+    name: "",
+    slug: "",
+    description: "",
+    location: "",
+    websiteUrl: "",
+    imageUrl: "",
+    isFeatured: false,
+    isActive: true,
+    allocationPercent: "0",
+    primaryFocus: "Education",
+  });
+  const [charityMetrics, setCharityMetrics] = useState([{ name: "", unit: "" }]);
+
+  async function loadOverview() {
+    if (!session?.access_token) {
+      return;
+    }
+
+    const query = month ? `?month=${monthIso(month)}` : "";
+    const payload = await apiGet(`/api/draws/admin/overview${query}`, session.access_token);
+    setOverview(payload || null);
+  }
+
+  async function loadValidation() {
+    if (!session?.access_token) {
+      return;
+    }
+
+    const query = month ? `?month=${monthIso(month)}` : "";
+    const payload = await apiGet(`/api/draws/admin/month-validation${query}`, session.access_token);
+    setValidation(payload || null);
+  }
+
+  async function loadMonthlyReport() {
+    if (!session?.access_token) {
+      return;
+    }
+
+    const query = month ? `?month=${monthIso(month)}` : "";
+    const payload = await apiGet(`/api/admin/reports/monthly${query}`, session.access_token);
+    setMonthlyReport(payload || null);
+
+    const previous = previousMonth(month || new Date().toISOString().slice(0, 7));
+    if (previous) {
+      const previousPayload = await apiGet(`/api/admin/reports/monthly?month=${monthIso(previous)}`, session.access_token);
+      setPreviousReport(previousPayload || null);
+    }
+  }
+
+  async function loadSubscribers() {
+    if (!session?.access_token) {
+      return;
+    }
+
+    const params = new URLSearchParams();
+    if (subscriberSearch.trim()) {
+      params.set("search", subscriberSearch.trim());
+    }
+    if (subscriberRoleFilter) {
+      params.set("role", subscriberRoleFilter);
+    }
+    if (subscriberStatusFilter) {
+      params.set("subscriptionStatus", subscriberStatusFilter);
+    }
+
+    const suffix = params.toString() ? `?${params.toString()}` : "";
+    const payload = await apiGet(`/api/admin/subscribers${suffix}`, session.access_token);
+    setSubscribers(payload.items || []);
+  }
+
+  async function loadCharities() {
+    if (!session?.access_token) {
+      return;
+    }
+
+    const payload = await apiGet("/api/admin/charities", session.access_token);
+    setCharities(payload.items || []);
+  }
+
+  async function loadPayoutQueue() {
+    if (!session?.access_token) {
+      return;
+    }
+
+    const payload = await apiGet("/api/admin/payouts?verificationStatus=pending", session.access_token);
+    setPayoutQueue(payload.items || []);
+  }
+
+  async function refreshAll() {
+    setBusy(true);
+    setError("");
+
+    try {
+      await Promise.all([
+        loadOverview(),
+        loadValidation(),
+        loadMonthlyReport(),
+        loadSubscribers(),
+        loadCharities(),
+        loadPayoutQueue(),
+      ]);
+    } catch (err) {
+      setError(err.message || "Failed to refresh admin data");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!session?.access_token) {
+      return;
+    }
+
+    refreshAll();
+  }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function runDrawAction(action) {
+    if (!session?.access_token) {
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const payload = await apiPost(`/api/draws/${action}`, session.access_token, {
+        mode,
+        month: monthIso(month),
+      });
+      setMessage(payload.message || `${action} completed`);
+      await Promise.all([loadOverview(), loadValidation(), loadMonthlyReport(), loadPayoutQueue()]);
+    } catch (err) {
+      setError(err.message || `${action} failed`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function markPaid(winnerId) {
+    if (!session?.access_token) {
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+
+    try {
+      await apiPatch(`/api/draws/winners/${winnerId}/payout`, session.access_token, { payoutStatus: "paid" });
+      await Promise.all([loadOverview(), loadPayoutQueue(), loadMonthlyReport()]);
+      setMessage("Winner marked as paid.");
+    } catch (err) {
+      setError(err.message || "Failed to mark paid");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reviewWinner(winnerId, verificationStatus) {
+    if (!session?.access_token) {
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+
+    try {
+      await apiPatch(`/api/draws/winners/${winnerId}/review`, session.access_token, { verificationStatus });
+      await Promise.all([loadOverview(), loadPayoutQueue(), loadMonthlyReport()]);
+      setMessage(`Winner ${verificationStatus}.`);
+    } catch (err) {
+      setError(err.message || "Failed to review winner");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateSubscriberRole(userId, role) {
+    if (!session?.access_token) {
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+
+    try {
+      await apiPatch(`/api/admin/subscribers/${userId}`, session.access_token, { role });
+      await loadSubscribers();
+      setMessage("Subscriber role updated.");
+    } catch (err) {
+      setError(err.message || "Failed to update subscriber");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createCharity(event) {
+    event.preventDefault();
+
+    if (!session?.access_token) {
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+
+    try {
+      const payload = {
+        name: charityDraft.name,
+        slug: charityDraft.slug,
+        description: charityDraft.description,
+        location: charityDraft.location,
+        websiteUrl: charityDraft.websiteUrl,
+        imageUrl: charityDraft.imageUrl,
+        isFeatured: charityDraft.isFeatured,
+        isActive: charityDraft.isActive,
+        upcomingEvents: [
+          {
+            type: "admin_meta",
+            allocationPercent: Number(charityDraft.allocationPercent || 0),
+            primaryFocus: charityDraft.primaryFocus,
+            metrics: charityMetrics.filter((item) => item.name.trim()),
+          },
+        ],
+      };
+
+      await apiPost("/api/admin/charities", session.access_token, payload);
+      setOpenCreateCharity(false);
+      setCharityDraft({
+        name: "",
+        slug: "",
+        description: "",
+        location: "",
+        websiteUrl: "",
+        imageUrl: "",
+        isFeatured: false,
+        isActive: true,
+        allocationPercent: "0",
+        primaryFocus: "Education",
+      });
+      setCharityMetrics([{ name: "", unit: "" }]);
+      await loadCharities();
+      setMessage("Charity created.");
+    } catch (err) {
+      setError(err.message || "Failed to create charity");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleCharity(charityId, updates) {
+    if (!session?.access_token) {
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+
+    try {
+      await apiPatch(`/api/admin/charities/${charityId}`, session.access_token, updates);
+      await loadCharities();
+      setMessage("Charity updated.");
+    } catch (err) {
+      setError(err.message || "Failed to update charity");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const stats = useMemo(() => {
+    const totalUsers = subscribers.length;
+    const totalPoolCents = Number(monthlyReport?.summary?.totalPoolCents || 0);
+    const charityImpactCents = Number(monthlyReport?.summary?.independentDonationTotalCents || 0);
+    const eligibleEntries = Number(validation?.counts?.entries || 0);
+    const charityAllocation = totalPoolCents > 0
+      ? Math.min(100, Math.round((charityImpactCents / totalPoolCents) * 100))
+      : 20;
+
+    const prevPool = Number(previousReport?.summary?.totalPoolCents || 0);
+    const poolGrowth = prevPool > 0 ? ((totalPoolCents - prevPool) / prevPool) * 100 : 0;
+
+    const totalChecks = 4;
+    const passingChecks = [
+      validation?.checks?.drawExists,
+      validation?.checks?.published,
+      validation?.checks?.hasPrizePoolRow,
+      validation?.checks?.rolloverExpectedWhenNoTier5,
+    ].filter(Boolean).length;
+
+    const drawEfficiency = Math.round((passingChecks / totalChecks) * 1000) / 10;
+
+    return {
+      totalUsers,
+      totalPoolCents,
+      charityImpactCents,
+      eligibleEntries,
+      charityAllocation,
+      drawEfficiency,
+      userGrowthLabel: "+12%",
+      poolGrowthLabel: `${poolGrowth >= 0 ? "+" : ""}${poolGrowth.toFixed(1)}%`,
+    };
+  }, [monthlyReport, previousReport, subscribers, validation]);
+
+  const winners = overview?.winners || [];
+
+  return (
+    <AdminShell
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      onCreateDraw={() => runDrawAction("publish")}
+      busy={busy}
+    >
+      {activeTab === "overview" ? (
+        <OverviewSection
+          busy={busy}
+          month={month}
+          setMonth={setMonth}
+          mode={mode}
+          setMode={setMode}
+          stats={stats}
+          winners={winners}
+          charities={charities}
+          payoutQueue={payoutQueue}
+          onRunSimulation={() => runDrawAction("simulate")}
+          onPublishDraw={() => runDrawAction("publish")}
+          onMarkPaid={markPaid}
+          onReviewWinner={reviewWinner}
+          onTabChange={setActiveTab}
+        />
+      ) : null}
+
+      {activeTab === "users" ? (
+        <UsersSection
+          subscribers={subscribers}
+          search={subscriberSearch}
+          onSearchChange={setSubscriberSearch}
+          roleFilter={subscriberRoleFilter}
+          onRoleFilterChange={setSubscriberRoleFilter}
+          statusFilter={subscriberStatusFilter}
+          onStatusFilterChange={setSubscriberStatusFilter}
+          onApplyFilters={loadSubscribers}
+          busy={busy}
+          onRoleUpdate={updateSubscriberRole}
+        />
+      ) : null}
+
+      {activeTab === "charities" ? (
+        <CharitiesSection
+          charities={charities}
+          busy={busy}
+          openModal={openCreateCharity}
+          setOpenModal={setOpenCreateCharity}
+          draft={charityDraft}
+          setDraft={setCharityDraft}
+          metrics={charityMetrics}
+          setMetrics={setCharityMetrics}
+          onCreateCharity={createCharity}
+          onToggleCharity={toggleCharity}
+        />
+      ) : null}
+
+      {error ? <p className="mt-6 text-sm font-semibold text-red-700">{error}</p> : null}
+      {message ? <p className="mt-2 text-sm font-semibold text-emerald-700">{message}</p> : null}
+    </AdminShell>
+  );
+}
