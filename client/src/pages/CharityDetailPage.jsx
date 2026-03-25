@@ -95,7 +95,7 @@ export default function CharityDetailPage() {
             <Link to="/dashboard" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
               Dashboard
             </Link>
-            <Link to="/dashboard#draw-cycle" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
+            <Link to="/draws" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
               Draws
             </Link>
             <Link to="/charities" className="border-b-2 border-primary font-headline text-lg font-bold tracking-tight text-primary">

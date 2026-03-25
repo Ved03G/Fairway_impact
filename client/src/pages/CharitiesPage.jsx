@@ -109,7 +109,7 @@ export default function CharitiesPage() {
   }, [filteredCharities]);
 
   const featuredRailCards = useMemo(
-    () => (featuredCharities.length === 0 ? charities : featuredCharities).slice(0, 9),
+    () => (featuredCharities.length === 0 ? charities : featuredCharities).slice(0, 10),
     [charities, featuredCharities],
   );
 
@@ -118,8 +118,25 @@ export default function CharitiesPage() {
       return [];
     }
 
-    return [...featuredRailCards, ...featuredRailCards];
+    return [...featuredRailCards, ...featuredRailCards, ...featuredRailCards];
   }, [featuredRailCards]);
+
+  function normalizeRailScroll(rail) {
+    const loopWidth = rail.scrollWidth / 3;
+
+    if (loopWidth <= 0) {
+      return;
+    }
+
+    // Keep viewport around the center copy to support true bidirectional infinite drag.
+    while (rail.scrollLeft < loopWidth * 0.5) {
+      rail.scrollLeft += loopWidth;
+    }
+
+    while (rail.scrollLeft > loopWidth * 1.5) {
+      rail.scrollLeft -= loopWidth;
+    }
+  }
 
   useEffect(() => {
     const rail = featuredRailRef.current;
@@ -128,28 +145,35 @@ export default function CharitiesPage() {
       return;
     }
 
-    const tick = () => {
+    const loopWidth = rail.scrollWidth / 3;
+    if (loopWidth > 0 && rail.scrollLeft === 0) {
+      rail.scrollLeft = loopWidth;
+    }
+
+    let frameId = 0;
+    let lastTimestamp = 0;
+
+    const tick = (timestamp) => {
       if (railHoverRef.current || railDraggingRef.current) {
+        lastTimestamp = timestamp;
+        frameId = window.requestAnimationFrame(tick);
         return;
       }
 
-      const halfWidth = rail.scrollWidth / 2;
+      const deltaMs = lastTimestamp ? timestamp - lastTimestamp : 16;
+      lastTimestamp = timestamp;
 
-      if (halfWidth <= 0) {
-        return;
-      }
+      normalizeRailScroll(rail);
+      rail.scrollLeft += deltaMs * 0.04;
+      normalizeRailScroll(rail);
 
-      if (rail.scrollLeft >= halfWidth) {
-        rail.scrollLeft -= halfWidth;
-      }
-
-      rail.scrollLeft += 0.65;
+      frameId = window.requestAnimationFrame(tick);
     };
 
-    const id = window.setInterval(tick, 16);
+    frameId = window.requestAnimationFrame(tick);
 
     return () => {
-      window.clearInterval(id);
+      window.cancelAnimationFrame(frameId);
     };
   }, [marqueeCards]);
 
@@ -159,6 +183,8 @@ export default function CharitiesPage() {
     if (!rail) {
       return;
     }
+
+    event.preventDefault();
 
     railDraggingRef.current = true;
     setIsDraggingRail(true);
@@ -175,6 +201,7 @@ export default function CharitiesPage() {
 
     const delta = event.pageX - railStartXRef.current;
     rail.scrollLeft = railStartScrollRef.current - delta;
+    normalizeRailScroll(rail);
   }
 
   function onRailMouseUp() {
@@ -189,15 +216,7 @@ export default function CharitiesPage() {
       return;
     }
 
-    const halfWidth = rail.scrollWidth / 2;
-
-    if (halfWidth <= 0) {
-      return;
-    }
-
-    if (rail.scrollLeft >= halfWidth) {
-      rail.scrollLeft -= halfWidth;
-    }
+    normalizeRailScroll(rail);
   }
 
   const listedCharities = useMemo(() => filteredCharities.slice(0, visibleCount), [filteredCharities, visibleCount]);
@@ -289,6 +308,22 @@ export default function CharitiesPage() {
     return charity.is_featured ? "Verified" : "Active";
   }
 
+  const featuredFallbackImages = [
+    "https://images.unsplash.com/photo-1464822759844-d150ad6d1d27?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&q=80",
+  ];
+
+  function featuredImageSrc(charity, index) {
+    if (charity?.image_url) {
+      const separator = charity.image_url.includes("?") ? "&" : "?";
+      return `${charity.image_url}${separator}auto=format&fit=crop&w=1200&q=80`;
+    }
+
+    return featuredFallbackImages[index % featuredFallbackImages.length];
+  }
+
   return (
     <>
       <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.7)] shadow-xl shadow-black/5 backdrop-blur-md">
@@ -300,7 +335,7 @@ export default function CharitiesPage() {
             <Link to="/dashboard" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
               Dashboard
             </Link>
-            <Link to="/dashboard#draw-cycle" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
+            <Link to="/draws" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
               Draws
             </Link>
             <span className="border-b-2 border-primary font-headline text-lg font-bold tracking-tight text-primary">Charity</span>
@@ -482,11 +517,14 @@ export default function CharitiesPage() {
             onScroll={onRailScroll}
           >
             <div className="flex w-max gap-8 pr-4">
-              {marqueeCards.map((charity, index) => (
+              {marqueeCards.map((charity, index) => {
+                const sourceIndex = featuredRailCards.length === 0 ? 0 : index % featuredRailCards.length;
+
+                return (
                 <article
                   key={`${charity.id}-${index}`}
                   className={`group w-75 shrink-0 cursor-pointer transition-transform duration-500 sm:w-82.5 ${
-                    index % 2 === 0 ? "md:-translate-y-5" : "md:translate-y-10"
+                    sourceIndex % 2 === 0 ? "md:-translate-y-5" : "md:translate-y-10"
                   }`}
                 >
                   <Link to={`/charities/${charity.id}`} className="block overflow-hidden rounded-xl shadow-[0_24px_50px_-30px_rgba(26,28,30,0.45)] transition-transform duration-500 group-hover:-translate-y-1">
@@ -494,14 +532,12 @@ export default function CharitiesPage() {
                       <img
                         className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
                         alt={charity.name}
-                        src={
-                          charity.image_url
-                          || [
-                            "https://images.unsplash.com/photo-1464822759844-d150ad6d1d27?auto=format&fit=crop&w=900&q=80",
-                            "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=900&q=80",
-                            "https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=900&q=80",
-                          ][index % 3]
-                        }
+                        src={featuredImageSrc(charity, index)}
+                        onError={(event) => {
+                          const next = featuredFallbackImages[(index + 1) % featuredFallbackImages.length];
+                          event.currentTarget.onerror = null;
+                          event.currentTarget.src = next;
+                        }}
                       />
                       <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/10 to-transparent" />
                       <div className="absolute bottom-6 left-6 right-6 text-white">
@@ -518,7 +554,8 @@ export default function CharitiesPage() {
                     </div>
                   </Link>
                 </article>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>

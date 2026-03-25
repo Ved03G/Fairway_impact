@@ -272,9 +272,9 @@ export default function DashboardPage() {
               <a className="border-b-2 border-primary font-headline text-lg font-bold tracking-tight text-primary" href="#dashboard-top">
                 Dashboard
               </a>
-              <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary" href="#draw-cycle">
+              <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary" to="/draws">
                 Draws
-              </a>
+              </Link>
               <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary" to="/charities">
                 Charity
               </Link>

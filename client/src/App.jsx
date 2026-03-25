@@ -6,6 +6,7 @@ import AdminPage from "./pages/AdminPage";
 import CharitiesPage from "./pages/CharitiesPage";
 import CharityDetailPage from "./pages/CharityDetailPage";
 import DashboardPage from "./pages/DashboardPage";
+import DrawsPage from "./pages/DrawsPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import NotFoundPage from "./pages/NotFoundPage";
@@ -25,6 +26,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <DashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/draws"
+              element={
+                <ProtectedRoute>
+                  <DrawsPage />
                 </ProtectedRoute>
               }
             />
