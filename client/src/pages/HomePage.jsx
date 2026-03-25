@@ -58,27 +58,27 @@ export default function HomePage() {
             Editorial Impact
           </Link>
           <div className="hidden items-center gap-8 md:flex">
-            <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" href="#dashboard">
-              Dashboard
-            </a>
-            <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" href="#draws">
-              Draws
-            </a>
-            <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" href="#charity">
-              Charity
+            <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" href="#home">
+              Home
             </a>
             <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" href="#impact">
               Impact
+            </a>
+            <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" href="#charity">
+              Charities
+            </a>
+            <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" href="#draws">
+              Draws
             </a>
           </div>
           <div className="flex items-center gap-3">
             {user ? (
               <Link to="/dashboard" className="font-headline text-lg font-bold tracking-tight text-primary">
-                Profile
+                Dashboard
               </Link>
             ) : (
               <Link to="/login" className="font-headline text-lg font-bold tracking-tight text-primary">
-                Profile
+                Login
               </Link>
             )}
           </div>
@@ -86,7 +86,7 @@ export default function HomePage() {
       </nav>
 
       <main className="pt-20">
-        <section className="relative flex min-h-230 items-center overflow-hidden px-6 py-20 md:px-8" id="dashboard">
+        <section className="relative flex min-h-230 items-center overflow-hidden px-6 py-20 md:px-8" id="home">
           <div className="absolute inset-0 -z-10">
             <img
               className="h-full w-full object-cover"

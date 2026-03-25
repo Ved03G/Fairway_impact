@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { signInWithPassword, signUpWithPassword, useAuth } from "../context/AuthContext";
 import { apiGet } from "../lib/api";
 
@@ -32,14 +32,24 @@ export default function LoginPage() {
       return location.state.from;
     }
 
+    if (mode === "signup") {
+      return "/dashboard";
+    }
+
     return accessMode === "admin" ? "/admin" : "/dashboard";
-  }, [accessMode, location.state]);
+  }, [accessMode, location.state, mode]);
 
   useEffect(() => {
     if (user) {
       navigate(nextRoute, { replace: true });
     }
   }, [navigate, nextRoute, user]);
+
+  useEffect(() => {
+    if (mode === "signup" && accessMode !== "customer") {
+      setAccessMode("customer");
+    }
+  }, [accessMode, mode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,7 +104,38 @@ export default function LoginPage() {
 
   return (
     <main className="min-h-screen bg-[#f3f4f7]">
-      <section className="mx-auto grid min-h-screen w-full max-w-7xl md:grid-cols-2">
+      <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.7)] shadow-xl shadow-black/5 backdrop-blur-md">
+        <div className="mx-auto flex h-20 w-full max-w-400 items-center justify-between px-6 md:px-8">
+          <Link to="/" className="font-headline text-2xl font-black tracking-tight text-on-surface">
+            Editorial Impact
+          </Link>
+          <div className="hidden items-center gap-8 md:flex">
+            <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" to="/#home">
+              Home
+            </Link>
+            <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" to="/#impact">
+              Impact
+            </Link>
+            <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" to="/#charity">
+              Charities
+            </Link>
+            <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" to="/#draws">
+              Draws
+            </Link>
+          </div>
+          <div className="flex items-center gap-3">
+            {user ? (
+              <Link to="/dashboard" className="font-headline text-lg font-bold tracking-tight text-primary">
+                Dashboard
+              </Link>
+            ) : (
+              <span className="font-headline text-lg font-bold tracking-tight text-primary">Login</span>
+            )}
+          </div>
+        </div>
+      </nav>
+
+      <section className="mx-auto grid min-h-screen w-full max-w-7xl pt-20 md:grid-cols-2">
         <article className="relative hidden overflow-hidden bg-[linear-gradient(140deg,#0E4BD9_0%,#0A3EB8_45%,#0A36A0_100%)] p-14 text-white md:flex md:flex-col md:justify-between">
           <img
             src="https://images.unsplash.com/photo-1593111774240-d529f12cf4bb?auto=format&fit=crop&w=1400&q=80"
@@ -166,29 +207,35 @@ export default function LoginPage() {
               </button>
             </div>
 
-            <div className="mt-4 rounded-xl bg-[#f4f6fb] p-3">
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#66708a]">Login Mode</p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAccessMode("customer")}
-                  className={`rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-widest transition ${
-                    accessMode === "customer" ? "bg-white text-[#1451de] shadow" : "text-[#5f6780]"
-                  }`}
-                >
-                  Customer
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAccessMode("admin")}
-                  className={`rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-widest transition ${
-                    accessMode === "admin" ? "bg-white text-[#1451de] shadow" : "text-[#5f6780]"
-                  }`}
-                >
-                  Admin
-                </button>
+            {mode === "signin" ? (
+              <div className="mt-4 rounded-xl bg-[#f4f6fb] p-3">
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#66708a]">Login Mode</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAccessMode("customer")}
+                    className={`rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-widest transition ${
+                      accessMode === "customer" ? "bg-white text-[#1451de] shadow" : "text-[#5f6780]"
+                    }`}
+                  >
+                    Customer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAccessMode("admin")}
+                    className={`rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-widest transition ${
+                      accessMode === "admin" ? "bg-white text-[#1451de] shadow" : "text-[#5f6780]"
+                    }`}
+                  >
+                    Admin
+                  </button>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="mt-4 rounded-xl bg-[#f4f6fb] p-3 text-xs font-semibold text-[#5f6780]">
+                Create Account is for customer access only.
+              </div>
+            )}
 
             <article className="mt-5 rounded-xl bg-[#f7f8fb] p-4 md:hidden">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#66708a]">Live Platform Snapshot</p>
@@ -204,69 +251,69 @@ export default function LoginPage() {
               </div>
             </article>
 
-          {location.state?.from === "/admin" || location.state?.denied === "admin" ? (
-            <p className="mb-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
-              Admin access is restricted. Sign in with an authorized admin account.
-            </p>
-          ) : null}
+            {location.state?.from === "/admin" || location.state?.denied === "admin" ? (
+              <p className="mb-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
+                Admin access is restricted. Sign in with an authorized admin account.
+              </p>
+            ) : null}
 
-          {!hasSupabase ? (
-            <p className="mb-4 rounded-lg bg-amber-100 p-3 text-sm text-amber-800">
-              Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY first.
-            </p>
-          ) : null}
+            {!hasSupabase ? (
+              <p className="mb-4 rounded-lg bg-amber-100 p-3 text-sm text-amber-800">
+                Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY first.
+              </p>
+            ) : null}
 
-          <form onSubmit={onSubmit} className="mt-5 grid gap-4">
-            <div>
-              <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-[#66708a]">Email</label>
-              <input
-                type="email"
-                required
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl bg-[#f2f4f8] px-4 py-3 text-[#1a2033]"
-              />
-            </div>
-
-            <div>
-              <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-[#66708a]">Password</label>
-              <div className="relative">
+            <form onSubmit={onSubmit} className="mt-5 grid gap-4">
+              <div>
+                <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-[#66708a]">Email</label>
                 <input
-                  type={showPassword ? "text" : "password"}
+                  type="email"
                   required
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl bg-[#f2f4f8] px-4 py-3 pr-12 text-[#1a2033]"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full rounded-xl bg-[#f2f4f8] px-4 py-3 text-[#1a2033]"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((current) => !current)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#6f7891] hover:bg-black/5"
-                >
-                  <span className="material-symbols-outlined text-base">
-                    {showPassword ? "visibility_off" : "visibility"}
-                  </span>
-                </button>
               </div>
-            </div>
 
-            {error ? <p className="text-sm font-semibold text-red-600">{error}</p> : null}
+              <div>
+                <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-[#66708a]">Password</label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    placeholder="Password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full rounded-xl bg-[#f2f4f8] px-4 py-3 pr-12 text-[#1a2033]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((current) => !current)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#6f7891] hover:bg-black/5"
+                  >
+                    <span className="material-symbols-outlined text-base">
+                      {showPassword ? "visibility_off" : "visibility"}
+                    </span>
+                  </button>
+                </div>
+              </div>
 
-            <button
-              type="submit"
-              disabled={busy || !hasSupabase}
-              className="rounded-xl bg-[#1451de] px-5 py-3 text-base font-black text-white disabled:opacity-50"
-            >
-              {busy ? "Please wait..." : mode === "signin" ? `Enter as ${accessMode}` : "Create account"}
-            </button>
-          </form>
+              {error ? <p className="text-sm font-semibold text-red-600">{error}</p> : null}
 
-          <p className="mt-6 text-xs text-[#7a8298]">
-            By continuing, you agree to Fairway Gives terms and privacy standards.
-          </p>
+              <button
+                type="submit"
+                disabled={busy || !hasSupabase}
+                className="rounded-xl bg-[#1451de] px-5 py-3 text-base font-black text-white disabled:opacity-50"
+              >
+                {busy ? "Please wait..." : mode === "signin" ? `Enter as ${accessMode}` : "Create customer account"}
+              </button>
+            </form>
+
+            <p className="mt-6 text-xs text-[#7a8298]">
+              By continuing, you agree to Fairway Gives terms and privacy standards.
+            </p>
           </div>
         </article>
       </section>
