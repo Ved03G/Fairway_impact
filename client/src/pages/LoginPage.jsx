@@ -1,24 +1,76 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { signInWithPassword, signUpWithPassword, useAuth } from "../context/AuthContext";
+import { apiGet } from "../lib/api";
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { hasSupabase, user } = useAuth();
   const [mode, setMode] = useState("signin");
+  const [accessMode, setAccessMode] = useState(() => {
+    if (location.state?.from === "/admin" || location.state?.denied === "admin") {
+      return "admin";
+    }
+
+    return "customer";
+  });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [publicStats, setPublicStats] = useState({
+    charityCount: 0,
+    winnerCount: 0,
+    latestDrawMonth: "",
+    latestPrizeCents: 0,
+  });
 
-  const nextRoute = useMemo(() => location.state?.from || "/dashboard", [location.state]);
+  const nextRoute = useMemo(() => {
+    if (location.state?.from) {
+      return location.state.from;
+    }
+
+    return accessMode === "admin" ? "/admin" : "/dashboard";
+  }, [accessMode, location.state]);
 
   useEffect(() => {
     if (user) {
       navigate(nextRoute, { replace: true });
     }
   }, [navigate, nextRoute, user]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    Promise.all([
+      apiGet("/api/charities"),
+      apiGet("/api/draws/public/latest"),
+    ])
+      .then(([charitiesPayload, drawsPayload]) => {
+        if (cancelled) {
+          return;
+        }
+
+        const winners = drawsPayload?.winners || [];
+        setPublicStats({
+          charityCount: Number(charitiesPayload?.count || 0),
+          winnerCount: winners.length,
+          latestDrawMonth: drawsPayload?.draw?.draw_month || "",
+          latestPrizeCents: winners.reduce((sum, item) => sum + Number(item.prize_cents || 0), 0),
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPublicStats((current) => ({ ...current }));
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function onSubmit(event) {
     event.preventDefault();
@@ -41,60 +93,183 @@ export default function LoginPage() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-md rounded-2xl border border-black/10 bg-white/70 p-6">
-      <h1 className="text-3xl font-black text-(--ink)">{mode === "signin" ? "Welcome back" : "Create account"}</h1>
-      <p className="mt-2 text-sm text-slate-600">
-        Use your Supabase auth credentials to access subscriber features.
-      </p>
+    <main className="min-h-screen bg-[#f3f4f7]">
+      <section className="mx-auto grid min-h-screen w-full max-w-7xl md:grid-cols-2">
+        <article className="relative hidden overflow-hidden bg-[linear-gradient(140deg,#0E4BD9_0%,#0A3EB8_45%,#0A36A0_100%)] p-14 text-white md:flex md:flex-col md:justify-between">
+          <img
+            src="https://images.unsplash.com/photo-1593111774240-d529f12cf4bb?auto=format&fit=crop&w=1400&q=80"
+            alt="Golf and charity community"
+            className="absolute inset-0 h-full w-full object-cover opacity-20"
+          />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.18)_0%,transparent_45%)]" />
 
-      {location.state?.from === "/admin" || location.state?.denied === "admin" ? (
-        <p className="mt-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
-          Admin access is restricted to emails configured in server ADMIN_EMAILS. Sign in with an authorized admin account.
-        </p>
-      ) : null}
+          <div className="relative z-10 space-y-8">
+            <p className="font-label text-3xl font-black tracking-tight">FAIRWAY <span className="text-[#ff7a1a]">.</span></p>
 
-      {!hasSupabase && (
-        <p className="mt-4 rounded-lg bg-amber-100 p-3 text-sm text-amber-800">
-          Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY first.
-        </p>
-      )}
+            <div className="space-y-5">
+              <h1 className="max-w-lg font-headline text-7xl font-black leading-[0.95] tracking-tight">
+                Transforming Play into Impact.
+              </h1>
+              <p className="max-w-lg text-xl leading-relaxed text-white/90">
+                Join a premium ecosystem where every round funds verified charities and monthly prize draws.
+              </p>
+            </div>
 
-      <form onSubmit={onSubmit} className="mt-6 grid gap-3">
-        <input
-          type="email"
-          required
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="rounded-xl border border-black/10 px-4 py-2"
-        />
-        <input
-          type="password"
-          required
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="rounded-xl border border-black/10 px-4 py-2"
-        />
+            <div className="max-w-md rounded-2xl bg-white/18 p-5 shadow-xl backdrop-blur-sm">
+              <p className="text-lg font-black">Live Platform Snapshot</p>
+              <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <p className="text-white/70">Active Charities</p>
+                  <p className="text-xl font-black">{publicStats.charityCount}</p>
+                </div>
+                <div>
+                  <p className="text-white/70">Latest Winners</p>
+                  <p className="text-xl font-black">{publicStats.winnerCount}</p>
+                </div>
+              </div>
+              <p className="mt-4 text-sm text-white/80">
+                {publicStats.latestDrawMonth
+                  ? `Latest draw: ${new Date(publicStats.latestDrawMonth).toLocaleDateString(undefined, { month: "long", year: "numeric" })}`
+                  : "Latest draw: upcoming"}
+              </p>
+              <p className="text-sm text-white/80">
+                Prize value: ${(Number(publicStats.latestPrizeCents || 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              </p>
+            </div>
+          </div>
 
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
+          <p className="relative z-10 text-xs uppercase tracking-wider text-white/70">2026 Fairway Gives Foundation</p>
+        </article>
 
-        <button
-          type="submit"
-          disabled={busy || !hasSupabase}
-          className="rounded-xl bg-(--ink) px-4 py-2 font-semibold text-white disabled:opacity-50"
-        >
-          {busy ? "Please wait..." : mode === "signin" ? "Sign in" : "Sign up"}
-        </button>
-      </form>
+        <article className="flex items-center justify-center px-6 py-10 md:px-14">
+          <div className="w-full max-w-md rounded-3xl bg-white p-7 shadow-xl shadow-black/5 md:p-9">
+            <h2 className="font-headline text-5xl font-black tracking-tight text-[#151822]">Welcome to the Impact.</h2>
 
-      <button
-        type="button"
-        onClick={() => setMode((current) => (current === "signin" ? "signup" : "signin"))}
-        className="mt-4 text-sm font-semibold text-(--ocean)"
-      >
-        {mode === "signin" ? "Need an account? Sign up" : "Already have an account? Sign in"}
-      </button>
-    </section>
+            <div className="mt-5 grid grid-cols-2 rounded-xl bg-[#edf0f6] p-1">
+              <button
+                type="button"
+                onClick={() => setMode("signin")}
+                className={`rounded-lg px-3 py-2 text-sm font-bold transition ${
+                  mode === "signin" ? "bg-[#1451de] text-white" : "text-[#4e566d]"
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("signup")}
+                className={`rounded-lg px-3 py-2 text-sm font-bold transition ${
+                  mode === "signup" ? "bg-[#1451de] text-white" : "text-[#4e566d]"
+                }`}
+              >
+                Create Account
+              </button>
+            </div>
+
+            <div className="mt-4 rounded-xl bg-[#f4f6fb] p-3">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#66708a]">Login Mode</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAccessMode("customer")}
+                  className={`rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-widest transition ${
+                    accessMode === "customer" ? "bg-white text-[#1451de] shadow" : "text-[#5f6780]"
+                  }`}
+                >
+                  Customer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccessMode("admin")}
+                  className={`rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-widest transition ${
+                    accessMode === "admin" ? "bg-white text-[#1451de] shadow" : "text-[#5f6780]"
+                  }`}
+                >
+                  Admin
+                </button>
+              </div>
+            </div>
+
+            <article className="mt-5 rounded-xl bg-[#f7f8fb] p-4 md:hidden">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#66708a]">Live Platform Snapshot</p>
+              <div className="mt-2 grid grid-cols-2 gap-3 text-sm text-[#1a2033]">
+                <div>
+                  <p className="text-[#66708a]">Charities</p>
+                  <p className="text-lg font-black">{publicStats.charityCount}</p>
+                </div>
+                <div>
+                  <p className="text-[#66708a]">Winners</p>
+                  <p className="text-lg font-black">{publicStats.winnerCount}</p>
+                </div>
+              </div>
+            </article>
+
+          {location.state?.from === "/admin" || location.state?.denied === "admin" ? (
+            <p className="mb-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
+              Admin access is restricted. Sign in with an authorized admin account.
+            </p>
+          ) : null}
+
+          {!hasSupabase ? (
+            <p className="mb-4 rounded-lg bg-amber-100 p-3 text-sm text-amber-800">
+              Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY first.
+            </p>
+          ) : null}
+
+          <form onSubmit={onSubmit} className="mt-5 grid gap-4">
+            <div>
+              <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-[#66708a]">Email</label>
+              <input
+                type="email"
+                required
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full rounded-xl bg-[#f2f4f8] px-4 py-3 text-[#1a2033]"
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-[#66708a]">Password</label>
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  placeholder="Password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full rounded-xl bg-[#f2f4f8] px-4 py-3 pr-12 text-[#1a2033]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((current) => !current)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#6f7891] hover:bg-black/5"
+                >
+                  <span className="material-symbols-outlined text-base">
+                    {showPassword ? "visibility_off" : "visibility"}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {error ? <p className="text-sm font-semibold text-red-600">{error}</p> : null}
+
+            <button
+              type="submit"
+              disabled={busy || !hasSupabase}
+              className="rounded-xl bg-[#1451de] px-5 py-3 text-base font-black text-white disabled:opacity-50"
+            >
+              {busy ? "Please wait..." : mode === "signin" ? `Enter as ${accessMode}` : "Create account"}
+            </button>
+          </form>
+
+          <p className="mt-6 text-xs text-[#7a8298]">
+            By continuing, you agree to Fairway Gives terms and privacy standards.
+          </p>
+          </div>
+        </article>
+      </section>
+    </main>
   );
 }

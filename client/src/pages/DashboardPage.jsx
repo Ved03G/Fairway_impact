@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { signOut, useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
 import { assertSupabaseClient } from "../lib/supabase";
 
 export default function DashboardPage() {
-  const { session, user } = useAuth();
+  const { session, user, isAdmin } = useAuth();
   const [profile, setProfile] = useState(null);
   const [subscription, setSubscription] = useState(null);
   const [scores, setScores] = useState([]);
@@ -285,9 +285,18 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            <Link to={isAdmin ? "/admin/profile" : "/profile"} className="rounded-full px-4 py-2 text-sm font-semibold text-on-surface-variant transition-colors hover:bg-surface-container-low">
+              Profile
+            </Link>
+            <Link to={isAdmin ? "/admin/settings" : "/settings"} className="rounded-full px-4 py-2 text-sm font-semibold text-on-surface-variant transition-colors hover:bg-surface-container-low">
+              Settings
+            </Link>
             <Link to="/charities" className="rounded-full px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-low">
               Support
             </Link>
+            <button type="button" onClick={signOut} className="rounded-full bg-error px-4 py-2 text-sm font-semibold text-white">
+              Logout
+            </button>
             <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-surface-container-high text-xs font-bold text-on-surface">
               {String(displayName || "M")
                 .split(" ")

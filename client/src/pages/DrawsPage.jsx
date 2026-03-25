@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { signOut, useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
 import { assertSupabaseClient } from "../lib/supabase";
 
@@ -45,7 +45,7 @@ function winnerImage(index) {
 
 export default function DrawsPage() {
   const navigate = useNavigate();
-  const { session, user } = useAuth();
+  const { session, user, isAdmin } = useAuth();
   const [subscription, setSubscription] = useState(null);
   const [drawSummary, setDrawSummary] = useState(null);
   const [latestPublicDraw, setLatestPublicDraw] = useState(null);
@@ -337,9 +337,17 @@ export default function DrawsPage() {
               Impact
             </Link>
           </div>
-          <Link to="/dashboard" className="rounded-full px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-low">
-            Profile
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link to={isAdmin ? "/admin/profile" : "/profile"} className="rounded-full px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-low">
+              Profile
+            </Link>
+            <Link to={isAdmin ? "/admin/settings" : "/settings"} className="rounded-full bg-surface-container-low px-4 py-2 text-sm font-semibold text-on-surface">
+              Settings
+            </Link>
+            <button type="button" onClick={signOut} className="rounded-full bg-error px-4 py-2 text-sm font-semibold text-white">
+              Logout
+            </button>
+          </div>
         </div>
       </nav>
 

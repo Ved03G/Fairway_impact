@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { signOut, useAuth } from "../../../context/AuthContext";
 
 const NAV_ITEMS = [
   { key: "overview", label: "Overview", icon: "dashboard" },
@@ -9,6 +10,8 @@ const NAV_ITEMS = [
 ];
 
 export default function AdminShell({ activeTab, onTabChange, onCreateDraw, children, busy }) {
+  const { user } = useAuth();
+
   return (
     <div className="flex min-h-screen bg-surface">
       <aside className="hidden w-64 shrink-0 flex-col bg-surface-container-low p-6 md:flex">
@@ -51,9 +54,21 @@ export default function AdminShell({ activeTab, onTabChange, onCreateDraw, child
           </button>
 
           <div className="rounded-xl bg-surface-container-high p-3">
-            <p className="text-xs font-bold">Alexander Vance</p>
+            <p className="text-xs font-bold">{user?.email || "Admin"}</p>
             <p className="text-[10px] text-on-surface-variant">Chief Curator</p>
           </div>
+
+          <Link to="/admin/profile" className="block text-xs font-bold text-on-surface-variant hover:text-primary">
+            Profile Settings
+          </Link>
+
+          <Link to="/admin/settings" className="block text-xs font-bold text-on-surface-variant hover:text-primary">
+            Platform Settings
+          </Link>
+
+          <button type="button" onClick={signOut} className="w-full rounded-xl bg-error px-3 py-2 text-xs font-bold uppercase tracking-widest text-white">
+            Logout
+          </button>
 
           <Link to="/dashboard" className="block text-xs font-bold text-on-surface-variant hover:text-primary">
             Back to Member Dashboard
