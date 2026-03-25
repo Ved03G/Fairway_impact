@@ -14,7 +14,7 @@ export default function AdminRoute({ children }) {
   }
 
   if (!isAdmin) {
-    return <Navigate to="/dashboard" replace state={{ from: location.pathname, denied: "admin" }} />;
+    return <Navigate to="/login" replace state={{ from: location.pathname, denied: "admin" }} />;
   }
 
   return children;

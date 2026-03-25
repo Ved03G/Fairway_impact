@@ -9,7 +9,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(Boolean(supabase));
   const [isAdmin, setIsAdmin] = useState(false);
-  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminLoading, setAdminLoading] = useState(Boolean(supabase));
 
   useEffect(() => {
     if (!supabase) {
@@ -21,6 +21,7 @@ export function AuthProvider({ children }) {
     supabase.auth.getSession().then(({ data }) => {
       if (mounted) {
         setSession(data.session);
+        setAdminLoading(Boolean(data.session?.access_token));
         setLoading(false);
       }
     });
@@ -29,6 +30,7 @@ export function AuthProvider({ children }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, updatedSession) => {
       setSession(updatedSession);
+      setAdminLoading(Boolean(updatedSession?.access_token));
       setLoading(false);
     });
 
@@ -107,11 +109,13 @@ export function useAuth() {
 
 export async function signInWithPassword({ email, password }) {
   const client = assertSupabaseClient();
-  const { error } = await client.auth.signInWithPassword({ email, password });
+  const { data, error } = await client.auth.signInWithPassword({ email, password });
 
   if (error) {
     throw error;
   }
+
+  return data;
 }
 
 export async function signUpWithPassword({ email, password }) {

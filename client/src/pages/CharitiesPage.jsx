@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import UserTopNav from "../components/UserTopNav";
 import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
 
 export default function CharitiesPage() {
   const navigate = useNavigate();
-  const { session, user } = useAuth();
+  const { session } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [charities, setCharities] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -326,36 +327,7 @@ export default function CharitiesPage() {
 
   return (
     <>
-      <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.7)] shadow-xl shadow-black/5 backdrop-blur-md">
-        <div className="mx-auto flex h-20 w-full max-w-400 items-center justify-between px-6 md:px-8">
-          <Link to="/" className="font-headline text-2xl font-black tracking-tight text-on-surface">
-            Editorial Impact
-          </Link>
-          <div className="hidden items-center gap-8 md:flex">
-            <Link to="/dashboard" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
-              Dashboard
-            </Link>
-            <Link to="/draws" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
-              Draws
-            </Link>
-            <span className="border-b-2 border-primary font-headline text-lg font-bold tracking-tight text-primary">Charity</span>
-            <Link to="/#impact" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
-              Impact
-            </Link>
-          </div>
-          <div className="flex items-center gap-3">
-            {user ? (
-              <Link to="/dashboard" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary">
-                Profile
-              </Link>
-            ) : (
-              <Link to="/login" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary">
-                Profile
-              </Link>
-            )}
-          </div>
-        </div>
-      </nav>
+      <UserTopNav active="charity" />
 
       <main className="mx-auto max-w-400 px-6 pb-20 pt-32 md:px-8">
         <header className="mb-20">

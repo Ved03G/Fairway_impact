@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { signOut, useAuth } from "../context/AuthContext";
+import UserTopNav from "../components/UserTopNav";
+import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
 import { assertSupabaseClient } from "../lib/supabase";
 
@@ -45,7 +46,7 @@ function winnerImage(index) {
 
 export default function DrawsPage() {
   const navigate = useNavigate();
-  const { session, user, isAdmin } = useAuth();
+  const { session, user } = useAuth();
   const [subscription, setSubscription] = useState(null);
   const [drawSummary, setDrawSummary] = useState(null);
   const [latestPublicDraw, setLatestPublicDraw] = useState(null);
@@ -320,38 +321,9 @@ export default function DrawsPage() {
 
   return (
     <>
-      <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.7)] shadow-xl shadow-black/5 backdrop-blur-md">
-        <div className="mx-auto flex h-20 w-full max-w-400 items-center justify-between px-6 md:px-8">
-          <Link to="/" className="font-headline text-2xl font-black tracking-tight text-on-surface">
-            Editorial Impact
-          </Link>
-          <div className="hidden items-center gap-8 md:flex">
-            <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary" to="/dashboard">
-              Dashboard
-            </Link>
-            <span className="border-b-2 border-primary font-headline text-lg font-bold tracking-tight text-primary">Draws</span>
-            <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary" to="/charities">
-              Charity
-            </Link>
-            <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary" to="/#impact">
-              Impact
-            </Link>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link to={isAdmin ? "/admin/profile" : "/profile"} className="rounded-full px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-low">
-              Profile
-            </Link>
-            <Link to={isAdmin ? "/admin/settings" : "/settings"} className="rounded-full bg-surface-container-low px-4 py-2 text-sm font-semibold text-on-surface">
-              Settings
-            </Link>
-            <button type="button" onClick={signOut} className="rounded-full bg-error px-4 py-2 text-sm font-semibold text-white">
-              Logout
-            </button>
-          </div>
-        </div>
-      </nav>
+      <UserTopNav active="draws" />
 
-      <main className="mx-auto mt-20 max-w-400 space-y-20 px-6 pb-20 md:px-8">
+      <main className="mx-auto max-w-400 space-y-20 px-6 pb-20 pt-32 md:px-8">
         <section className="relative overflow-hidden py-16">
           <div className="absolute inset-0 z-0 opacity-20">
             <img

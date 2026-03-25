@@ -19,6 +19,8 @@ export default function AppLayout() {
     || location.pathname === "/dashboard"
     || location.pathname === "/draws"
     || location.pathname === "/charities"
+    || location.pathname === "/profile"
+    || location.pathname.startsWith("/admin")
     || location.pathname.startsWith("/charities/")
   ) {
     return <Outlet />;

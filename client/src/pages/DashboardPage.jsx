@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { signOut, useAuth } from "../context/AuthContext";
+import UserTopNav from "../components/UserTopNav";
+import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
 import { assertSupabaseClient } from "../lib/supabase";
 
 export default function DashboardPage() {
-  const { session, user, isAdmin } = useAuth();
+  const { session, user } = useAuth();
   const [profile, setProfile] = useState(null);
   const [subscription, setSubscription] = useState(null);
   const [scores, setScores] = useState([]);
@@ -262,52 +263,7 @@ export default function DashboardPage() {
 
   return (
     <>
-      <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.7)] shadow-xl shadow-black/5 backdrop-blur-md">
-        <div className="mx-auto flex h-20 w-full max-w-400 items-center justify-between px-6 md:px-8">
-          <div className="flex items-center gap-8 md:gap-12">
-            <Link to="/" className="font-headline text-2xl font-black tracking-tight text-on-surface">
-              Editorial Impact
-            </Link>
-            <div className="hidden gap-8 md:flex">
-              <a className="border-b-2 border-primary font-headline text-lg font-bold tracking-tight text-primary" href="#dashboard-top">
-                Dashboard
-              </a>
-              <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary" to="/draws">
-                Draws
-              </Link>
-              <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary" to="/charities">
-                Charity
-              </Link>
-              <Link className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary" to="/#impact">
-                Impact
-              </Link>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <Link to={isAdmin ? "/admin/profile" : "/profile"} className="rounded-full px-4 py-2 text-sm font-semibold text-on-surface-variant transition-colors hover:bg-surface-container-low">
-              Profile
-            </Link>
-            <Link to={isAdmin ? "/admin/settings" : "/settings"} className="rounded-full px-4 py-2 text-sm font-semibold text-on-surface-variant transition-colors hover:bg-surface-container-low">
-              Settings
-            </Link>
-            <Link to="/charities" className="rounded-full px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-low">
-              Support
-            </Link>
-            <button type="button" onClick={signOut} className="rounded-full bg-error px-4 py-2 text-sm font-semibold text-white">
-              Logout
-            </button>
-            <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-surface-container-high text-xs font-bold text-on-surface">
-              {String(displayName || "M")
-                .split(" ")
-                .map((part) => part[0])
-                .slice(0, 2)
-                .join("")
-                .toUpperCase()}
-            </div>
-          </div>
-        </div>
-      </nav>
+      <UserTopNav active="dashboard" />
 
       <main className="mx-auto max-w-400 space-y-16 px-6 pb-20 pt-32" id="dashboard-top">
         <header className="flex flex-col justify-between gap-6 md:flex-row md:items-end">

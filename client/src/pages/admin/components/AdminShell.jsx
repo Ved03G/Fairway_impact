@@ -1,16 +1,23 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { signOut, useAuth } from "../../../context/AuthContext";
 
 const NAV_ITEMS = [
   { key: "overview", label: "Overview", icon: "dashboard" },
   { key: "users", label: "Users", icon: "group" },
   { key: "charities", label: "Charities", icon: "volunteer_activism" },
-  { key: "winners", label: "Winners", icon: "emoji_events" },
-  { key: "settings", label: "Settings", icon: "settings" },
 ];
 
 export default function AdminShell({ activeTab, onTabChange, onCreateDraw, children, busy }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
+
+  async function handleAdminLogout() {
+    try {
+      await signOut();
+    } finally {
+      navigate("/login", { replace: true, state: { from: "/admin" } });
+    }
+  }
 
   return (
     <div className="flex min-h-screen bg-surface">
@@ -22,13 +29,13 @@ export default function AdminShell({ activeTab, onTabChange, onCreateDraw, child
 
         <nav className="flex-1 space-y-1">
           {NAV_ITEMS.map((item) => {
-            const active = activeTab === item.key || (item.key === "winners" && activeTab === "overview") || (item.key === "settings" && activeTab === "overview");
+            const active = activeTab === item.key;
 
             return (
               <button
                 key={item.key}
                 type="button"
-                onClick={() => onTabChange(item.key === "winners" || item.key === "settings" ? "overview" : item.key)}
+                onClick={() => onTabChange(item.key)}
                 className={`flex w-full items-center gap-3 rounded-r-full px-4 py-3 text-left text-sm font-semibold transition-all ${
                   active
                     ? "bg-surface-container-lowest text-primary shadow-sm"
@@ -62,17 +69,9 @@ export default function AdminShell({ activeTab, onTabChange, onCreateDraw, child
             Profile Settings
           </Link>
 
-          <Link to="/admin/settings" className="block text-xs font-bold text-on-surface-variant hover:text-primary">
-            Platform Settings
-          </Link>
-
-          <button type="button" onClick={signOut} className="w-full rounded-xl bg-error px-3 py-2 text-xs font-bold uppercase tracking-widest text-white">
+          <button type="button" onClick={handleAdminLogout} className="w-full rounded-xl bg-error px-3 py-2 text-xs font-bold uppercase tracking-widest text-white">
             Logout
           </button>
-
-          <Link to="/dashboard" className="block text-xs font-bold text-on-surface-variant hover:text-primary">
-            Back to Member Dashboard
-          </Link>
         </div>
       </aside>
 

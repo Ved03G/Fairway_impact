@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { signInWithPassword, signUpWithPassword, useAuth } from "../context/AuthContext";
 import { apiGet } from "../lib/api";
 
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000";
+
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { hasSupabase, user } = useAuth();
+  const { hasSupabase, user, isAdmin, adminLoading } = useAuth();
   const [mode, setMode] = useState("signin");
   const [accessMode, setAccessMode] = useState(() => {
     if (location.state?.from === "/admin" || location.state?.denied === "admin") {
@@ -39,11 +41,42 @@ export default function LoginPage() {
     return accessMode === "admin" ? "/admin" : "/dashboard";
   }, [accessMode, location.state, mode]);
 
-  useEffect(() => {
-    if (user) {
-      navigate(nextRoute, { replace: true });
+  async function hasAdminAccess(token) {
+    if (!token) {
+      return false;
     }
-  }, [navigate, nextRoute, user]);
+
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/admin/ping`, {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  const getNonAdminRoute = useCallback(() => {
+    if (location.state?.from && location.state.from !== "/admin") {
+      return location.state.from;
+    }
+
+    return "/dashboard";
+  }, [location.state]);
+
+  useEffect(() => {
+    if (!user || adminLoading) {
+      return;
+    }
+
+    const existingUserRoute = isAdmin ? "/admin" : getNonAdminRoute();
+    navigate(existingUserRoute, { replace: true });
+  }, [adminLoading, getNonAdminRoute, isAdmin, navigate, user]);
 
   useEffect(() => {
     if (mode === "signup" && accessMode !== "customer") {
@@ -89,7 +122,17 @@ export default function LoginPage() {
 
     try {
       if (mode === "signin") {
-        await signInWithPassword({ email, password });
+        const authData = await signInWithPassword({ email, password });
+        const token = authData?.session?.access_token;
+        const adminUser = await hasAdminAccess(token);
+
+        if (adminUser) {
+          navigate("/admin", { replace: true });
+          return;
+        }
+
+        navigate(getNonAdminRoute(), { replace: true });
+        return;
       } else {
         await signUpWithPassword({ email, password });
       }
@@ -125,7 +168,7 @@ export default function LoginPage() {
           </div>
           <div className="flex items-center gap-3">
             {user ? (
-              <Link to="/dashboard" className="font-headline text-lg font-bold tracking-tight text-primary">
+              <Link to={isAdmin ? "/admin" : "/dashboard"} className="font-headline text-lg font-bold tracking-tight text-primary">
                 Dashboard
               </Link>
             ) : (
@@ -251,11 +294,11 @@ export default function LoginPage() {
               </div>
             </article>
 
-            {location.state?.from === "/admin" || location.state?.denied === "admin" ? (
+            {/* {location.state?.from === "/admin" || location.state?.denied === "admin" ? (
               <p className="mb-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
                 Admin access is restricted. Sign in with an authorized admin account.
               </p>
-            ) : null}
+            ) : null} */}
 
             {!hasSupabase ? (
               <p className="mb-4 rounded-lg bg-amber-100 p-3 text-sm text-amber-800">
