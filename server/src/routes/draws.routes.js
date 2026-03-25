@@ -210,7 +210,7 @@ drawsRouter.get("/me", requireAuth, async (req, res) => {
         .limit(20),
       db
         .from("winners")
-        .select("id,draw_id,match_tier,prize_cents,payout_status,verification_status,proof_url,draws(draw_month)")
+        .select("id,draw_id,match_tier,prize_cents,payout_status,verification_status,rejection_reason,proof_url,draws(draw_month)")
         .eq("user_id", req.user.id)
         .order("created_at", { ascending: false })
         .limit(20),
@@ -346,7 +346,7 @@ drawsRouter.get("/admin/overview", requireAuth, requireAdmin, async (req, res) =
       .maybeSingle(),
     db
       .from("winners")
-      .select("id,user_id,match_tier,prize_cents,payout_status,verification_status,proof_url,profiles!winners_user_id_fkey(full_name)")
+      .select("id,user_id,match_tier,prize_cents,payout_status,verification_status,rejection_reason,proof_url,profiles!winners_user_id_fkey(full_name)")
       .eq("draw_id", draw.id)
       .order("match_tier", { ascending: false }),
   ]);
@@ -561,7 +561,7 @@ drawsRouter.post("/winners/:winnerId/proof", requireAuth, async (req, res) => {
 
   const { data: winner, error: winnerError } = await db
     .from("winners")
-    .select("id,user_id,verification_status")
+    .select("id,user_id,verification_status,payout_status,proof_url")
     .eq("id", req.params.winnerId)
     .single();
 
@@ -577,14 +577,27 @@ drawsRouter.post("/winners/:winnerId/proof", requireAuth, async (req, res) => {
     return res.status(400).json({ error: "proofPath is not valid for this winner" });
   }
 
+  if (winner.payout_status === "paid") {
+    return res.status(409).json({ error: "Proof cannot be updated after payout is marked paid" });
+  }
+
+  if (winner.verification_status === "approved") {
+    return res.status(409).json({ error: "Proof cannot be updated after verification is approved" });
+  }
+
+  if (winner.proof_url && winner.verification_status !== "rejected") {
+    return res.status(409).json({ error: "Proof already submitted and under review" });
+  }
+
   const { data, error } = await db
     .from("winners")
     .update({
       proof_url: proofPath,
       verification_status: "pending",
+      rejection_reason: null,
     })
     .eq("id", req.params.winnerId)
-    .select("id,proof_url,verification_status")
+    .select("id,proof_url,verification_status,rejection_reason")
     .single();
 
   if (error) {
@@ -604,20 +617,55 @@ drawsRouter.patch("/winners/:winnerId/review", requireAuth, requireAdmin, async 
   }
 
   const status = String(req.body?.verificationStatus || "").toLowerCase();
+  const rejectionReasonRaw = req.body?.rejectionReason;
+  const rejectionReason = typeof rejectionReasonRaw === "string" ? rejectionReasonRaw.trim() : "";
 
   if (!["approved", "rejected"].includes(status)) {
     return res.status(400).json({ error: "verificationStatus must be approved or rejected" });
+  }
+
+  if (status === "rejected" && !rejectionReason) {
+    return res.status(400).json({ error: "rejectionReason is required when rejecting a winner" });
+  }
+
+  const { data: existingWinner, error: existingWinnerError } = await db
+    .from("winners")
+    .select("id,proof_url,verification_status,payout_status")
+    .eq("id", req.params.winnerId)
+    .maybeSingle();
+
+  if (existingWinnerError || !existingWinner) {
+    return res.status(404).json({ error: "Winner record not found" });
+  }
+
+  if (!existingWinner.proof_url) {
+    return res.status(400).json({ error: "Proof must be uploaded before review" });
+  }
+
+  if (existingWinner.payout_status === "paid") {
+    return res.status(409).json({ error: "Cannot review winner after payout is marked paid" });
+  }
+
+  if (existingWinner.verification_status === status) {
+    return res.status(200).json({
+      message: `Winner already ${status}`,
+      winner: {
+        id: existingWinner.id,
+        verification_status: existingWinner.verification_status,
+      },
+    });
   }
 
   const { data, error } = await db
     .from("winners")
     .update({
       verification_status: status,
+      rejection_reason: status === "rejected" ? rejectionReason : null,
       reviewed_by: req.user.id,
       reviewed_at: new Date().toISOString(),
     })
     .eq("id", req.params.winnerId)
-    .select("id,verification_status,reviewed_by,reviewed_at")
+    .select("id,verification_status,rejection_reason,reviewed_by,reviewed_at")
     .single();
 
   if (error) {
@@ -638,6 +686,30 @@ drawsRouter.patch("/winners/:winnerId/payout", requireAuth, requireAdmin, async 
 
   if (payoutStatus !== "paid") {
     return res.status(400).json({ error: "Only payoutStatus=paid is supported" });
+  }
+
+  const { data: existingWinner, error: existingWinnerError } = await db
+    .from("winners")
+    .select("id,verification_status,payout_status")
+    .eq("id", req.params.winnerId)
+    .maybeSingle();
+
+  if (existingWinnerError || !existingWinner) {
+    return res.status(404).json({ error: "Winner record not found" });
+  }
+
+  if (existingWinner.verification_status !== "approved") {
+    return res.status(400).json({ error: "Winner must be approved before marking as paid" });
+  }
+
+  if (existingWinner.payout_status === "paid") {
+    return res.status(200).json({
+      message: "Winner already marked as paid",
+      winner: {
+        id: existingWinner.id,
+        payout_status: "paid",
+      },
+    });
   }
 
   const { data, error } = await db

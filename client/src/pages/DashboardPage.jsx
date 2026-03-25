@@ -429,6 +429,26 @@ export default function DashboardPage() {
   const latestOutcomeMessage = drawSummary?.latestOutcome?.message || "";
   const latestWinner = recentWinners[0] || null;
 
+  function verificationLabel(status) {
+    if (status === "approved") {
+      return "Approved";
+    }
+
+    if (status === "rejected") {
+      return "Rejected";
+    }
+
+    return "Under Review";
+  }
+
+  function payoutLabel(status) {
+    if (status === "paid") {
+      return "Paid";
+    }
+
+    return "Payment Pending";
+  }
+
   const drawCards = [
     {
       title: "The Invitational",
@@ -892,15 +912,25 @@ export default function DashboardPage() {
                       <p className="text-xs font-bold">Match {winner.match_tier}</p>
                       <p className="text-[10px] text-white/80">Prize ${(Number(winner.prize_cents || 0) / 100).toFixed(2)}</p>
                       <p className="text-[10px] text-white/80">
-                        Verification {winner.verification_status} | Payout {winner.payout_status}
+                        Verification {verificationLabel(winner.verification_status)} | {payoutLabel(winner.payout_status)}
                       </p>
+                      {winner.verification_status === "rejected" && winner.rejection_reason ? (
+                        <p className="text-[10px] font-semibold text-[#ffd7d7]">
+                          Reason: {winner.rejection_reason}
+                        </p>
+                      ) : null}
 
-                      {winner.proof_access_url ? (
+                      {winner.proof_access_url && winner.verification_status !== "rejected" ? (
                         <a href={winner.proof_access_url} target="_blank" rel="noreferrer" className="text-[10px] font-bold uppercase tracking-widest underline-offset-2 hover:underline">
                           View Proof
                         </a>
                       ) : (
                         <div className="grid gap-2">
+                          {winner.proof_access_url && winner.verification_status === "rejected" ? (
+                            <a href={winner.proof_access_url} target="_blank" rel="noreferrer" className="text-[10px] font-bold uppercase tracking-widest underline-offset-2 hover:underline">
+                              View Previous Proof
+                            </a>
+                          ) : null}
                           <input
                             type="file"
                             accept=".png,.jpg,.jpeg,.webp,.pdf"
@@ -915,10 +945,10 @@ export default function DashboardPage() {
                           <button
                             type="button"
                             onClick={() => uploadProof(winner.id)}
-                            disabled={proofBusyId === winner.id || !proofFiles[winner.id]}
+                            disabled={proofBusyId === winner.id || !proofFiles[winner.id] || winner.payout_status === "paid" || winner.verification_status === "approved"}
                             className="rounded-lg bg-white/90 px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-primary disabled:opacity-50"
                           >
-                            {proofBusyId === winner.id ? "Uploading..." : "Upload Proof"}
+                            {proofBusyId === winner.id ? "Uploading..." : winner.verification_status === "rejected" ? "Re-Upload Proof" : "Upload Proof"}
                           </button>
                         </div>
                       )}

@@ -315,7 +315,7 @@ export default function AdminPage() {
     }
   }
 
-  async function reviewWinner(winnerId, verificationStatus) {
+  async function reviewWinner(winnerId, verificationStatus, rejectionReason = "") {
     if (!session?.access_token) {
       return;
     }
@@ -324,7 +324,10 @@ export default function AdminPage() {
     setError("");
 
     try {
-      await apiPatch(`/api/draws/winners/${winnerId}/review`, session.access_token, { verificationStatus });
+      await apiPatch(`/api/draws/winners/${winnerId}/review`, session.access_token, {
+        verificationStatus,
+        rejectionReason,
+      });
       await Promise.all([loadOverview(), loadPayoutQueue(), loadMonthlyReport()]);
       setMessage(`Winner ${verificationStatus}.`);
     } catch (err) {

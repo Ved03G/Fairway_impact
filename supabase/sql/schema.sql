@@ -183,6 +183,7 @@ create table if not exists public.winners (
   payout_status text not null default 'pending' check (payout_status in ('pending', 'paid')),
   proof_url text,
   verification_status text not null default 'pending' check (verification_status in ('pending', 'approved', 'rejected')),
+  rejection_reason text,
   reviewed_by uuid references public.profiles(id),
   reviewed_at timestamptz,
   paid_at timestamptz,
