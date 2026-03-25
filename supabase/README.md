@@ -9,11 +9,13 @@
 ### Existing DB Hardening (Recommended)
 - If your project database already has live data from earlier iterations, run:
 	- `supabase/sql/score_hardening.sql`
+	- `supabase/sql/prize_pool_hardening.sql`
 - This script:
 	- trims each user to latest 5 score rows,
 	- removes invalid historical score rows,
 	- enforces DB-level score constraints,
-	- reinstalls latest-5 insert trigger safely.
+	- reinstalls latest-5 insert trigger safely,
+	- enforces deterministic 40/35/remaining prize split constraints with exact pool accounting.
 
 ## What This Covers
 - Auth-linked user profiles and role model (subscriber/admin)

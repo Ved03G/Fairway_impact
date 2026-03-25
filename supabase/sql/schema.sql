@@ -164,7 +164,10 @@ create table if not exists public.prize_pools (
   tier_3_cents integer not null check (tier_3_cents >= 0),
   rollover_out_cents integer not null default 0 check (rollover_out_cents >= 0),
   created_at timestamptz not null default now(),
-  check (tier_5_cents + tier_4_cents + tier_3_cents <= subscription_pool_cents + rollover_in_cents)
+  check (tier_5_cents = floor((subscription_pool_cents * 40)::numeric / 100)::integer),
+  check (tier_4_cents = floor((subscription_pool_cents * 35)::numeric / 100)::integer),
+  check (tier_3_cents = subscription_pool_cents - tier_5_cents - tier_4_cents),
+  check (tier_5_cents + tier_4_cents + tier_3_cents = subscription_pool_cents)
 );
 
 create table if not exists public.winners (

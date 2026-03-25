@@ -370,10 +370,20 @@ export default function DashboardPage() {
     },
     {
       title: "Impact Masters",
-      value: `${normalizedContribution.toFixed(0)}% Charity`,
-      status: "Priority Entry",
+      value: `$${(Number(drawSummary?.latestPrizePool?.subscription_pool_cents || 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+      status: "Monthly Prize Pool",
       icon: "emoji_events",
       tone: "text-tertiary",
+    },
+    {
+      title: "Jackpot (5 Match)",
+      value: `$${(
+        (Number(drawSummary?.latestPrizePool?.tier_5_cents || 0)
+          + Number(drawSummary?.latestPrizePool?.rollover_in_cents || 0)) / 100
+      ).toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+      status: Number(drawSummary?.latestPrizePool?.rollover_in_cents || 0) > 0 ? "Rollover Included" : "Base Jackpot",
+      icon: "workspace_premium",
+      tone: "text-primary",
     },
   ];
 
@@ -735,7 +745,7 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
               {drawCards.map((card) => (
                 <div key={card.title} className="space-y-4 rounded-xl bg-surface-container-lowest p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/5">
                   <p className="font-label text-[10px] font-black uppercase tracking-widest text-on-surface-variant">{card.title}</p>

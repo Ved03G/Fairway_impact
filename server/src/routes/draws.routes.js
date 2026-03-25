@@ -135,16 +135,30 @@ drawsRouter.get("/public/latest", async (_req, res) => {
   }
 
   if (!draw) {
-    return res.status(200).json({ draw: null, winners: [] });
+    return res.status(200).json({ draw: null, prizePool: null, winners: [], winnerCounts: { match5: 0, match4: 0, match3: 0 } });
   }
 
-  const { data: winners } = await db
-    .from("winners")
-    .select("id,match_tier,prize_cents,payout_status,verification_status,profiles!winners_user_id_fkey(full_name)")
-    .eq("draw_id", draw.id)
-    .order("match_tier", { ascending: false });
+  const [{ data: winners }, { data: prizePool }] = await Promise.all([
+    db
+      .from("winners")
+      .select("id,match_tier,prize_cents,payout_status,verification_status,profiles!winners_user_id_fkey(full_name)")
+      .eq("draw_id", draw.id)
+      .order("match_tier", { ascending: false }),
+    db
+      .from("prize_pools")
+      .select("*")
+      .eq("draw_id", draw.id)
+      .maybeSingle(),
+  ]);
 
-  return res.status(200).json({ draw, winners: winners || [] });
+  const list = winners || [];
+  const winnerCounts = {
+    match5: list.filter((item) => item.match_tier === 5).length,
+    match4: list.filter((item) => item.match_tier === 4).length,
+    match3: list.filter((item) => item.match_tier === 3).length,
+  };
+
+  return res.status(200).json({ draw, prizePool: prizePool || null, winners: list, winnerCounts });
 });
 
 drawsRouter.get("/me", requireAuth, async (req, res) => {
@@ -154,7 +168,7 @@ drawsRouter.get("/me", requireAuth, async (req, res) => {
     return res.status(500).json({ error: "Supabase is not configured" });
   }
 
-  const [{ data: entries, error: entriesError }, { data: winners, error: winnersError }, { data: upcomingDraw }] =
+  const [{ data: entries, error: entriesError }, { data: winners, error: winnersError }, { data: upcomingDraw }, { data: latestPublishedDraw }] =
     await Promise.all([
       db
         .from("draw_entries")
@@ -175,6 +189,13 @@ drawsRouter.get("/me", requireAuth, async (req, res) => {
         .order("draw_month", { ascending: true })
         .limit(1)
         .maybeSingle(),
+      db
+        .from("draws")
+        .select("id,draw_month,status,drawn_numbers,jackpot_rollover_cents")
+        .eq("status", "published")
+        .order("draw_month", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
     ]);
 
   if (entriesError || winnersError) {
@@ -184,6 +205,18 @@ drawsRouter.get("/me", requireAuth, async (req, res) => {
   const winnersWithUrls = await attachProofAccessUrls(winners || []);
 
   const totalWonCents = winnersWithUrls.reduce((sum, winner) => sum + Number(winner.prize_cents || 0), 0);
+
+  let latestPrizePool = null;
+
+  if (latestPublishedDraw?.id) {
+    const { data } = await db
+      .from("prize_pools")
+      .select("*")
+      .eq("draw_id", latestPublishedDraw.id)
+      .maybeSingle();
+
+    latestPrizePool = data || null;
+  }
 
   return res.status(200).json({
     participation: {
@@ -195,6 +228,8 @@ drawsRouter.get("/me", requireAuth, async (req, res) => {
       items: winnersWithUrls,
     },
     entries: entries || [],
+    latestPublished: latestPublishedDraw || null,
+    latestPrizePool,
   });
 });
 
@@ -341,6 +376,10 @@ drawsRouter.get("/admin/month-validation", requireAuth, requireAdmin, async (req
 
   const rolloverOut = Number(prizePool?.rollover_out_cents || 0);
   const rolloverInNext = Number(nextPool?.rollover_in_cents || 0);
+  const basePool = Number(prizePool?.subscription_pool_cents || 0);
+  const expectedTier5 = Math.floor((basePool * 40) / 100);
+  const expectedTier4 = Math.floor((basePool * 35) / 100);
+  const expectedTier3 = Math.max(0, basePool - expectedTier5 - expectedTier4);
 
   return res.status(200).json({
     month,
@@ -354,6 +393,14 @@ drawsRouter.get("/admin/month-validation", requireAuth, requireAdmin, async (req
       drawExists: true,
       published: draw.status === "published",
       hasPrizePoolRow: Boolean(prizePool),
+      distributionTotalsMatchPool: prizePool
+        ? Number(prizePool.tier_5_cents || 0) + Number(prizePool.tier_4_cents || 0) + Number(prizePool.tier_3_cents || 0) === basePool
+        : null,
+      distributionMatchesConfiguredSplit: prizePool
+        ? Number(prizePool.tier_5_cents || 0) === expectedTier5
+          && Number(prizePool.tier_4_cents || 0) === expectedTier4
+          && Number(prizePool.tier_3_cents || 0) === expectedTier3
+        : null,
       rolloverExpectedWhenNoTier5: tier5Winners === 0 ? rolloverOut > 0 : rolloverOut === 0,
       rolloverCarriedToNextMonth: nextPool ? rolloverOut === rolloverInNext : null,
     },

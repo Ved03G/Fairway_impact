@@ -137,9 +137,9 @@ function toCents(amount) {
 }
 
 function computePrizeBuckets({ basePoolCents, rolloverInCents, winnersByTier }) {
-  const tier5Base = Math.floor(basePoolCents * 0.4);
-  const tier4 = Math.floor(basePoolCents * 0.35);
-  const tier3 = Math.floor(basePoolCents * 0.25);
+  const tier5Base = Math.floor((basePoolCents * 40) / 100);
+  const tier4 = Math.floor((basePoolCents * 35) / 100);
+  const tier3 = Math.max(0, basePoolCents - tier5Base - tier4);
 
   const tier5Available = tier5Base + rolloverInCents;
 
@@ -328,6 +328,12 @@ export async function runDraw({ db, mode, monthValue, createdBy, persist, number
         basePoolCents,
         rolloverInCents,
         rolloverOutCents: buckets.rolloverOut,
+        tiers: {
+          match5PoolCents: buckets.tier5Base,
+          match4PoolCents: buckets.tier4,
+          match3PoolCents: buckets.tier3,
+          match5JackpotAvailableCents: buckets.tier5Available,
+        },
         winners: {
           match5: winnersByTier[5].length,
           match4: winnersByTier[4].length,
@@ -432,6 +438,12 @@ export async function runDraw({ db, mode, monthValue, createdBy, persist, number
       basePoolCents,
       rolloverInCents,
       rolloverOutCents: buckets.rolloverOut,
+      tiers: {
+        match5PoolCents: buckets.tier5Base,
+        match4PoolCents: buckets.tier4,
+        match3PoolCents: buckets.tier3,
+        match5JackpotAvailableCents: buckets.tier5Available,
+      },
       winners: {
         match5: winnersByTier[5].length,
         match4: winnersByTier[4].length,

@@ -19,6 +19,13 @@ export default function DrawSection({
     ? new Date(validation.month).toLocaleDateString(undefined, { month: "long", year: "numeric" })
     : "Selected Month";
 
+  const previewBasePool = Number(simulationPreview?.summary?.basePoolCents || validation?.prizePool?.subscription_pool_cents || 0);
+  const previewRolloverIn = Number(simulationPreview?.summary?.rolloverInCents || validation?.prizePool?.rollover_in_cents || 0);
+  const tier5Pool = Number(simulationPreview?.summary?.tiers?.match5PoolCents || validation?.prizePool?.tier_5_cents || 0);
+  const tier4Pool = Number(simulationPreview?.summary?.tiers?.match4PoolCents || validation?.prizePool?.tier_4_cents || 0);
+  const tier3Pool = Number(simulationPreview?.summary?.tiers?.match3PoolCents || validation?.prizePool?.tier_3_cents || 0);
+  const jackpotAvailable = Number(simulationPreview?.summary?.tiers?.match5JackpotAvailableCents || tier5Pool + previewRolloverIn);
+
   return (
     <>
       <header className="mb-8">
@@ -81,6 +88,15 @@ export default function DrawSection({
             <p className="mt-1 text-sm">Confirmed prize value: <strong>{money(stats.totalPoolCents)}</strong></p>
             <p className="mt-1 text-sm">Charity allocation ratio: <strong>{stats.charityAllocation}%</strong></p>
           </div>
+
+          <div className="mt-5 rounded-xl bg-surface-container-low p-4">
+            <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Prize Distribution (40/35/25)</p>
+            <p className="mt-2 text-sm">Base prize pool: <strong>{money(previewBasePool)}</strong></p>
+            <p className="mt-1 text-sm">5-match pool (40%): <strong>{money(tier5Pool)}</strong></p>
+            <p className="mt-1 text-sm">4-match pool (35%): <strong>{money(tier4Pool)}</strong></p>
+            <p className="mt-1 text-sm">3-match pool (25%): <strong>{money(tier3Pool)}</strong></p>
+            <p className="mt-1 text-sm">Jackpot available: <strong>{money(jackpotAvailable)}</strong></p>
+          </div>
         </article>
       </section>
 
@@ -104,6 +120,12 @@ export default function DrawSection({
           <div className="rounded-xl bg-surface-container-low p-4">
             <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Rollover Logic</p>
             <p className="mt-2 text-lg font-bold">{checks.rolloverExpectedWhenNoTier5 ? "Pass" : "Review"}</p>
+          </div>
+          <div className="rounded-xl bg-surface-container-low p-4">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Split Integrity</p>
+            <p className="mt-2 text-lg font-bold">
+              {checks.distributionTotalsMatchPool && checks.distributionMatchesConfiguredSplit ? "Pass" : "Review"}
+            </p>
           </div>
         </div>
       </section>

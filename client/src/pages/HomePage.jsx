@@ -10,12 +10,29 @@ export default function HomePage() {
   const [error, setError] = useState("");
   const [charities, setCharities] = useState([]);
   const [selectedPrizeTier, setSelectedPrizeTier] = useState(4);
+  const [latestPublicDraw, setLatestPublicDraw] = useState(null);
+  const [latestPublicPrizePool, setLatestPublicPrizePool] = useState(null);
 
   useEffect(() => {
     apiGet("/api/charities")
       .then((payload) => setCharities(payload.items || []))
       .catch(() => setCharities([]));
   }, []);
+
+  useEffect(() => {
+    apiGet("/api/draws/public/latest")
+      .then((payload) => {
+        setLatestPublicDraw(payload.draw || null);
+        setLatestPublicPrizePool(payload.prizePool || null);
+      })
+      .catch(() => {
+        setLatestPublicDraw(null);
+        setLatestPublicPrizePool(null);
+      });
+  }, []);
+
+  const publicPoolCents = Number(latestPublicPrizePool?.subscription_pool_cents || 0);
+  const publicJackpotCents = Number(latestPublicPrizePool?.tier_5_cents || 0) + Number(latestPublicPrizePool?.rollover_in_cents || 0);
 
   const spotlightCharity = useMemo(() => {
     if (charities.length === 0) {
@@ -241,6 +258,16 @@ export default function HomePage() {
                 Our draw mechanics are transparent. Every eligible member joins monthly draws, and rewards are split by
                 3/4/5 number matches with rollover support.
               </p>
+              <p className="text-sm font-bold text-primary">
+                {publicPoolCents > 0
+                  ? `This month pool ${`$${(publicPoolCents / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`} • Jackpot ${`$${(publicJackpotCents / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`}`
+                  : "Prize pool updates after first published draw"}
+              </p>
+              {latestPublicDraw?.draw_month ? (
+                <p className="text-xs text-on-surface-variant">
+                  Latest published draw: {new Date(latestPublicDraw.draw_month).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+                </p>
+              ) : null}
             </div>
 
             <div className="grid grid-cols-1 gap-8 md:grid-cols-3">

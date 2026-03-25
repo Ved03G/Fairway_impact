@@ -28,8 +28,6 @@ function hasActiveSubscriptionAccess(subscription) {
   return end.getTime() > Date.now();
 }
 
-const DEFAULT_POOL_CENTS = 24850000;
-
 function formatMoney(cents) {
   return `$${(Number(cents || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -73,6 +71,8 @@ export default function DrawsPage() {
   const [drawSummary, setDrawSummary] = useState(null);
   const [latestPublicDraw, setLatestPublicDraw] = useState(null);
   const [latestPublicWinners, setLatestPublicWinners] = useState([]);
+  const [latestPublicPrizePool, setLatestPublicPrizePool] = useState(null);
+  const [latestPublicWinnerCounts, setLatestPublicWinnerCounts] = useState({ match5: 0, match4: 0, match3: 0 });
   const [archiveSearch, setArchiveSearch] = useState("");
   const [proofFiles, setProofFiles] = useState({});
   const [proofBusyId, setProofBusyId] = useState("");
@@ -106,6 +106,8 @@ export default function DrawsPage() {
         setDrawSummary(drawsPayload || null);
         setLatestPublicDraw(publicPayload.draw || null);
         setLatestPublicWinners(publicPayload.winners || []);
+        setLatestPublicPrizePool(publicPayload.prizePool || null);
+        setLatestPublicWinnerCounts(publicPayload.winnerCounts || { match5: 0, match4: 0, match3: 0 });
         setError("");
       })
       .catch((err) => {
@@ -128,22 +130,24 @@ export default function DrawsPage() {
   const countdown = getCountdown(upcomingDrawDate, nowMs);
 
   const totalImpactPoolCents = useMemo(() => {
-    const publicWinnerPool = (latestPublicWinners || []).reduce((sum, winner) => sum + Number(winner.prize_cents || 0), 0);
-    return Math.max(DEFAULT_POOL_CENTS, publicWinnerPool);
-  }, [latestPublicWinners]);
+    return Number(latestPublicPrizePool?.subscription_pool_cents || 0);
+  }, [latestPublicPrizePool]);
+
+  const jackpotCarryInCents = Number(latestPublicPrizePool?.rollover_in_cents || 0);
+  const jackpotAvailableCents = Number(latestPublicPrizePool?.tier_5_cents || 0) + jackpotCarryInCents;
 
   const tiers = useMemo(() => {
-    const tier5 = Math.round(totalImpactPoolCents * 0.6);
-    const tier4 = Math.round(totalImpactPoolCents * 0.14);
-    const tier3 = Math.round(totalImpactPoolCents * 0.05);
+    const tier5 = Number(latestPublicPrizePool?.tier_5_cents || 0);
+    const tier4 = Number(latestPublicPrizePool?.tier_4_cents || 0);
+    const tier3 = Number(latestPublicPrizePool?.tier_3_cents || 0);
 
     return [
       {
         id: "tier5",
         label: "Tier 01 • 5 Match",
         amountCents: tier5,
-        badge: "Rollover Active",
-        note: "Jackpot grows daily",
+        badge: "Jackpot 40%",
+        note: jackpotCarryInCents > 0 ? `+ rollover ${formatMoney(jackpotCarryInCents)}` : "No carry-forward",
         progress: "w-3/4",
         description: "The ultimate curation of luxury. Match all 5 sequence numbers to claim the master pool.",
       },
@@ -151,7 +155,7 @@ export default function DrawsPage() {
         id: "tier4",
         label: "Tier 02 • 4 Match",
         amountCents: tier4,
-        badge: "Guaranteed",
+        badge: "Fixed 35%",
         note: "",
         progress: "w-1/2",
         description: "High-tier equipment and travel rewards. Match 4 out of 5 to unlock professional experiences.",
@@ -160,13 +164,13 @@ export default function DrawsPage() {
         id: "tier3",
         label: "Tier 03 • 3 Match",
         amountCents: tier3,
-        badge: "Fixed Pool",
+        badge: "Fixed 25%",
         note: "",
         progress: "w-1/4",
         description: "Entry-level luxury. Exclusive apparel and partner benefits for 3 correct sequence matches.",
       },
     ];
-  }, [totalImpactPoolCents]);
+  }, [latestPublicPrizePool, jackpotCarryInCents]);
 
   const winningsByDrawId = useMemo(() => {
     const map = new Map();
@@ -454,6 +458,7 @@ export default function DrawsPage() {
             <div className="text-right">
               <span className="block font-label text-sm font-bold uppercase tracking-widest text-tertiary">Total Impact Pool</span>
               <span className="font-headline text-3xl font-black text-on-surface md:text-4xl">{formatMoney(totalImpactPoolCents)}</span>
+              <span className="mt-1 block text-xs font-bold text-on-surface-variant">Current Jackpot {formatMoney(jackpotAvailableCents)}</span>
             </div>
           </div>
 
@@ -477,6 +482,9 @@ export default function DrawsPage() {
                   <div className={`gradient-primary h-full ${tier.progress}`} />
                 </div>
                 <p className="text-sm leading-relaxed text-on-surface-variant">{tier.description}</p>
+                <p className="mt-3 text-xs font-semibold text-on-surface-variant">
+                  Winners this tier: {tier.id === "tier5" ? latestPublicWinnerCounts.match5 : tier.id === "tier4" ? latestPublicWinnerCounts.match4 : latestPublicWinnerCounts.match3}
+                </p>
               </article>
             ))}
           </div>
