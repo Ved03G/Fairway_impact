@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import BrandLogo from "../components/BrandLogo";
 import { signInWithPassword, signOut, signUpWithPassword, useAuth } from "../context/AuthContext";
@@ -29,6 +29,7 @@ export default function LoginPage() {
   const [signupCharityId, setSignupCharityId] = useState("");
   const [signupContributionPercent, setSignupContributionPercent] = useState("10");
   const [suppressAutoRedirect, setSuppressAutoRedirect] = useState(false);
+  const roleValidationInProgressRef = useRef(false);
   const [publicStats, setPublicStats] = useState({
     charityCount: 0,
     winnerCount: 0,
@@ -89,7 +90,7 @@ export default function LoginPage() {
   }, [location.state]);
 
   useEffect(() => {
-    if (suppressAutoRedirect || !user || adminLoading) {
+    if (suppressAutoRedirect || roleValidationInProgressRef.current || busy || !user || adminLoading) {
       return;
     }
 
@@ -97,7 +98,13 @@ export default function LoginPage() {
       ? (isAdmin ? "/admin" : getNonAdminRoute())
       : getNonAdminRoute();
     navigate(existingUserRoute, { replace: true });
-  }, [accessMode, adminLoading, getNonAdminRoute, isAdmin, navigate, suppressAutoRedirect, user]);
+  }, [accessMode, adminLoading, busy, getNonAdminRoute, isAdmin, navigate, suppressAutoRedirect, user]);
+
+  useEffect(() => {
+    if (!user) {
+      roleValidationInProgressRef.current = false;
+    }
+  }, [user]);
 
   useEffect(() => {
     if (mode === "signup" && accessMode !== "customer") {
@@ -155,6 +162,7 @@ export default function LoginPage() {
       }
 
       if (mode === "signin") {
+        roleValidationInProgressRef.current = true;
         const authData = await signInWithPassword({ email, password });
         const token = authData?.session?.access_token;
         const adminUser = await hasAdminAccess(token);
@@ -172,10 +180,12 @@ export default function LoginPage() {
             return;
           }
 
+          roleValidationInProgressRef.current = false;
           navigate("/admin", { replace: true });
           return;
         }
 
+        roleValidationInProgressRef.current = false;
         navigate(getNonAdminRoute(), { replace: true });
         return;
       } else {
@@ -222,12 +232,15 @@ export default function LoginPage() {
 
       navigate(nextRoute, { replace: true });
     } catch (err) {
+      roleValidationInProgressRef.current = false;
       setError(err.message || "Authentication failed");
     } finally {
       setBusy(false);
       setSuppressAutoRedirect(false);
     }
   }
+
+  const showAuthenticatedNav = Boolean(user) && !busy && !roleValidationInProgressRef.current;
 
   return (
     <main className="min-h-screen bg-[#f3f4f7]">
@@ -251,7 +264,7 @@ export default function LoginPage() {
             </Link>
           </div>
           <div className="flex items-center gap-3">
-            {user ? (
+            {showAuthenticatedNav ? (
               <Link to={isAdmin ? "/admin" : "/dashboard"} className="font-headline text-lg font-bold tracking-tight text-primary">
                 Dashboard
               </Link>
