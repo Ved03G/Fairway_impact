@@ -20,8 +20,8 @@ export default function AdminShell({ activeTab, onTabChange, onCreateDraw, child
   }
 
   return (
-    <div className="flex min-h-screen bg-surface">
-      <aside className="hidden w-64 shrink-0 flex-col bg-surface-container-low p-6 md:flex">
+    <div className="flex h-screen overflow-hidden bg-surface">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto bg-surface-container-low p-6 md:flex">
         <div className="mb-8">
           <h1 className="font-headline text-xl font-black text-on-surface">Admin Console</h1>
           <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant/70">Management Portal</p>
@@ -69,13 +69,13 @@ export default function AdminShell({ activeTab, onTabChange, onCreateDraw, child
             Profile Settings
           </Link>
 
-          <button type="button" onClick={handleAdminLogout} className="w-full rounded-xl bg-error px-3 py-2 text-xs font-bold uppercase tracking-widest text-white">
+          <button type="button" onClick={handleAdminLogout} className="w-full rounded-xl bg-[#e40952] px-3 py-2 text-xs font-bold uppercase tracking-widest text-white hover:bg-[#115e59]">
             Logout
           </button>
         </div>
       </aside>
 
-      <main className="w-full px-6 pb-14 pt-8 md:px-10">{children}</main>
+      <main className="h-screen w-full overflow-y-auto px-6 pb-14 pt-8 md:px-10">{children}</main>
     </div>
   );
 }
