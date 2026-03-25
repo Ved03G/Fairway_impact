@@ -56,6 +56,12 @@ export default function AdminPage() {
   const [charities, setCharities] = useState([]);
   const [charityContributionStats, setCharityContributionStats] = useState(null);
   const [payoutQueue, setPayoutQueue] = useState([]);
+  const [alerts, setAlerts] = useState({
+    pendingVerificationCount: 0,
+    pendingPayoutCount: 0,
+    failedPaymentsCount: 0,
+  });
+  const [activityFeed, setActivityFeed] = useState([]);
 
   const [subscriberSearch, setSubscriberSearch] = useState("");
   const [subscriberRoleFilter, setSubscriberRoleFilter] = useState("");
@@ -174,6 +180,28 @@ export default function AdminPage() {
     setPayoutQueue(payload.items || []);
   }
 
+  async function loadAlerts() {
+    if (!session?.access_token) {
+      return;
+    }
+
+    const payload = await apiGet("/api/admin/alerts", session.access_token);
+    setAlerts(payload.alerts || {
+      pendingVerificationCount: 0,
+      pendingPayoutCount: 0,
+      failedPaymentsCount: 0,
+    });
+  }
+
+  async function loadActivityFeed() {
+    if (!session?.access_token) {
+      return;
+    }
+
+    const payload = await apiGet("/api/admin/activity?limit=8", session.access_token);
+    setActivityFeed(payload.items || []);
+  }
+
   async function loadSubscriberScores(userId) {
     if (!session?.access_token) {
       return [];
@@ -214,6 +242,8 @@ export default function AdminPage() {
         loadCharities(),
         loadCharityContributions(),
         loadPayoutQueue(),
+        loadAlerts(),
+        loadActivityFeed(),
       ]);
     } catch (err) {
       setError(err.message || "Failed to refresh admin data");
@@ -277,7 +307,7 @@ export default function AdminPage() {
       }
 
       setMessage(payload.message || `${action} completed`);
-      await Promise.all([loadOverview(), loadValidation(), loadMonthlyReport(), loadPayoutQueue()]);
+      await Promise.all([loadOverview(), loadValidation(), loadMonthlyReport(), loadPayoutQueue(), loadAlerts(), loadActivityFeed()]);
     } catch (err) {
       const errMessage = err.message || `${action} failed`;
 
@@ -300,7 +330,7 @@ export default function AdminPage() {
           setMonth(retryMonth);
           setSimulationPreview(null);
           setMessage(retryPayload.message || `publish completed for ${retryMonth}`);
-          await Promise.all([loadOverview(), loadValidation(), loadMonthlyReport(), loadPayoutQueue()]);
+          await Promise.all([loadOverview(), loadValidation(), loadMonthlyReport(), loadPayoutQueue(), loadAlerts(), loadActivityFeed()]);
         } catch (retryError) {
           setError(retryError.message || "publish failed");
         }
@@ -322,7 +352,7 @@ export default function AdminPage() {
 
     try {
       await apiPatch(`/api/draws/winners/${winnerId}/payout`, session.access_token, { payoutStatus: "paid" });
-      await Promise.all([loadOverview(), loadPayoutQueue(), loadMonthlyReport()]);
+      await Promise.all([loadOverview(), loadPayoutQueue(), loadMonthlyReport(), loadAlerts(), loadActivityFeed()]);
       setMessage("Winner marked as paid.");
     } catch (err) {
       setError(err.message || "Failed to mark paid");
@@ -344,7 +374,7 @@ export default function AdminPage() {
         verificationStatus,
         rejectionReason,
       });
-      await Promise.all([loadOverview(), loadPayoutQueue(), loadMonthlyReport()]);
+      await Promise.all([loadOverview(), loadPayoutQueue(), loadMonthlyReport(), loadAlerts(), loadActivityFeed()]);
       setMessage(`Winner ${verificationStatus}.`);
     } catch (err) {
       setError(err.message || "Failed to review winner");
@@ -570,7 +600,9 @@ export default function AdminPage() {
       {activeTab === "overview" ? (
         <OverviewSection
           stats={stats}
-          onTabChange={handleTabChange}
+          alerts={alerts}
+          activityFeed={activityFeed}
+          drawSnapshot={overview}
         />
       ) : null}
 

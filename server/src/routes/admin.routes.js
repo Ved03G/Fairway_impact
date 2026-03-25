@@ -801,4 +801,145 @@ adminRouter.get("/activity-summary", requireAuth, requireAdmin, async (req, res)
   });
 });
 
+adminRouter.get("/alerts", requireAuth, requireAdmin, async (_req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const [
+    { count: pendingVerificationCount, error: verificationError },
+    { count: pendingPayoutCount, error: payoutError },
+    { data: subscriptions, error: subscriptionsError },
+  ] = await Promise.all([
+    db
+      .from("winners")
+      .select("id", { head: true, count: "exact" })
+      .eq("verification_status", "pending")
+      .not("proof_url", "is", null),
+    db
+      .from("winners")
+      .select("id", { head: true, count: "exact" })
+      .eq("verification_status", "approved")
+      .eq("payout_status", "pending"),
+    db
+      .from("subscriptions")
+      .select("user_id,status,updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(2500),
+  ]);
+
+  if (verificationError || payoutError || subscriptionsError) {
+    return res.status(500).json({ error: verificationError?.message || payoutError?.message || subscriptionsError?.message });
+  }
+
+  const latestSubscriptionByUser = new Map();
+  (subscriptions || []).forEach((row) => {
+    if (!latestSubscriptionByUser.has(row.user_id)) {
+      latestSubscriptionByUser.set(row.user_id, row);
+    }
+  });
+
+  const failedPaymentStatuses = new Set(["past_due", "incomplete", "lapsed"]);
+  const failedPaymentsCount = [...latestSubscriptionByUser.values()].filter((sub) => failedPaymentStatuses.has(String(sub.status || "").toLowerCase())).length;
+
+  return res.status(200).json({
+    alerts: {
+      pendingVerificationCount: Number(pendingVerificationCount || 0),
+      pendingPayoutCount: Number(pendingPayoutCount || 0),
+      failedPaymentsCount: Number(failedPaymentsCount || 0),
+    },
+  });
+});
+
+adminRouter.get("/activity", requireAuth, requireAdmin, async (req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const limitValue = Math.min(20, Math.max(5, Number(req.query.limit || 10) || 10));
+
+  const [
+    { data: recentWinners, error: winnersError },
+    { data: recentUsers, error: usersError },
+    { data: recentCharities, error: charitiesError },
+    { data: recentDraws, error: drawsError },
+  ] = await Promise.all([
+    db
+      .from("winners")
+      .select("id,match_tier,prize_cents,created_at,profiles!winners_user_id_fkey(full_name)")
+      .order("created_at", { ascending: false })
+      .limit(limitValue),
+    db
+      .from("profiles")
+      .select("id,full_name,created_at")
+      .order("created_at", { ascending: false })
+      .limit(limitValue),
+    db
+      .from("charities")
+      .select("id,name,created_at")
+      .order("created_at", { ascending: false })
+      .limit(limitValue),
+    db
+      .from("draws")
+      .select("id,draw_month,published_at,status")
+      .eq("status", "published")
+      .order("published_at", { ascending: false })
+      .limit(limitValue),
+  ]);
+
+  if (winnersError || usersError || charitiesError || drawsError) {
+    return res.status(500).json({ error: winnersError?.message || usersError?.message || charitiesError?.message || drawsError?.message });
+  }
+
+  const activities = [];
+
+  (recentWinners || []).forEach((winner) => {
+    activities.push({
+      id: `winner-${winner.id}`,
+      type: "winner",
+      message: `${winner.profiles?.full_name || "A player"} won $${(Number(winner.prize_cents || 0) / 100).toFixed(2)} (${winner.match_tier}-match)`,
+      createdAt: winner.created_at,
+    });
+  });
+
+  (recentUsers || []).forEach((profile) => {
+    activities.push({
+      id: `user-${profile.id}`,
+      type: "user",
+      message: `${profile.full_name || "New user"} registered`,
+      createdAt: profile.created_at,
+    });
+  });
+
+  (recentCharities || []).forEach((charity) => {
+    activities.push({
+      id: `charity-${charity.id}`,
+      type: "charity",
+      message: `Charity "${charity.name}" added`,
+      createdAt: charity.created_at,
+    });
+  });
+
+  (recentDraws || []).forEach((draw) => {
+    const monthLabel = draw.draw_month ? new Date(draw.draw_month).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }) : "Unknown month";
+    activities.push({
+      id: `draw-${draw.id}`,
+      type: "draw",
+      message: `Draw published (${monthLabel})`,
+      createdAt: draw.published_at,
+    });
+  });
+
+  const items = activities
+    .filter((item) => item.createdAt)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, limitValue);
+
+  return res.status(200).json({ count: items.length, items });
+});
+
 export default adminRouter;

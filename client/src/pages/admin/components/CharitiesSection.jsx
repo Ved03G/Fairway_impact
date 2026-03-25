@@ -105,10 +105,10 @@ export default function CharitiesSection({
           <p className="mt-3 text-on-surface-variant">Global philanthropic entities</p>
         </article>
 
-        <article className="relative overflow-hidden rounded-4xl bg-primary-container p-8 text-on-primary-container">
-          <p className="text-xs font-bold uppercase tracking-widest text-on-primary-container/80">Donation Activity</p>
+        <article className="rounded-4xl border border-outline-variant/10 bg-surface-container-lowest p-8 shadow-sm">
+          <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Donation Activity</p>
           <h3 className="mt-4 font-headline text-5xl font-black">{Number(totals.donationCount || 0).toLocaleString()}</h3>
-          <p className="mt-3 text-on-primary-container/80">Last 3 months {money((Number(totals.quarterCents || 0) / 100).toFixed(0))}</p>
+          <p className="mt-3 text-on-surface-variant">Last 3 months {money((Number(totals.quarterCents || 0) / 100).toFixed(0))}</p>
         </article>
       </section>
 

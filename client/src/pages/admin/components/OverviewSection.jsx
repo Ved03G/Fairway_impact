@@ -2,37 +2,40 @@ function money(cents) {
   return `$${(Number(cents || 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 }
 
+function formatDrawMonth(value) {
+  if (!value) {
+    return "Not published yet";
+  }
+
+  return new Date(value).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+}
+
+function formatActivityTime(value) {
+  if (!value) {
+    return "";
+  }
+
+  return new Date(value).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export default function OverviewSection({
   stats,
-  onTabChange,
+  alerts,
+  activityFeed,
+  drawSnapshot,
 }) {
-  const panels = [
-    {
-      key: "user",
-      title: "User Management",
-      subtitle: "View/edit profiles, subscriptions, and golf scores.",
-    },
-    {
-      key: "draw",
-      title: "Draw Management",
-      subtitle: "Configure draw mode, run simulations, publish results.",
-    },
-    {
-      key: "charity",
-      title: "Charity Management",
-      subtitle: "Add/edit/delete charities and manage content/media.",
-    },
-    {
-      key: "winners",
-      title: "Winners Management",
-      subtitle: "View winners, verify submissions, and mark payouts.",
-    },
-    {
-      key: "reports",
-      title: "Reports & Analytics",
-      subtitle: "Users, pool totals, charity contributions, draw stats.",
-    },
-  ];
+  const draw = drawSnapshot?.draw || null;
+  const winners = Array.isArray(drawSnapshot?.winners) ? drawSnapshot.winners : [];
+  const prizePool = drawSnapshot?.prizePool || null;
+  const match3 = winners.filter((item) => item.match_tier === 3).length;
+  const match4 = winners.filter((item) => item.match_tier === 4).length;
+  const match5 = winners.filter((item) => item.match_tier === 5).length;
+  const rolloverOut = Number(prizePool?.rollover_out_cents || 0);
 
   return (
     <>
@@ -78,20 +81,58 @@ export default function OverviewSection({
         </article>
       </section>
 
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {panels.map((panel) => (
-          <article key={panel.key} className="rounded-2xl bg-surface-container-lowest p-6 shadow-sm">
-            <h3 className="font-headline text-2xl font-bold">{panel.title}</h3>
-            <p className="mt-2 text-sm text-on-surface-variant">{panel.subtitle}</p>
-            <button
-              type="button"
-              onClick={() => onTabChange?.(panel.key)}
-              className="mt-5 rounded-xl bg-surface-container-high px-4 py-2 text-sm font-bold"
-            >
-              Open {panel.title}
-            </button>
-          </article>
-        ))}
+      <section className="space-y-6">
+        <article className="rounded-2xl bg-surface-container-lowest p-6 shadow-sm">
+          <h3 className="font-headline text-2xl font-bold">Action Required</h3>
+          <div className="mt-4 space-y-2 text-sm text-on-surface-variant">
+            <p>
+              {Number(alerts?.pendingVerificationCount || 0).toLocaleString()} winners pending verification
+            </p>
+            <p>
+              {Number(alerts?.pendingPayoutCount || 0).toLocaleString()} payouts pending
+            </p>
+            <p>
+              {Number(alerts?.failedPaymentsCount || 0).toLocaleString()} users with failed payments
+            </p>
+          </div>
+        </article>
+
+        <article className="rounded-2xl bg-surface-container-lowest p-6 shadow-sm">
+          <h3 className="font-headline text-2xl font-bold">Current Draw Snapshot</h3>
+          <div className="mt-4 space-y-2 text-sm text-on-surface-variant">
+            <p>
+              Month: <strong className="text-on-surface">{formatDrawMonth(draw?.draw_month)}</strong>
+            </p>
+            <p>
+              Mode: <strong className="text-on-surface">{draw?.draw_mode === "weighted" ? "Weighted Impact" : draw?.draw_mode ? "Pure Random" : "N/A"}</strong>
+            </p>
+            <p>
+              Numbers: <strong className="text-on-surface">{Array.isArray(draw?.drawn_numbers) && draw.drawn_numbers.length ? `[${draw.drawn_numbers.join(", ")}]` : "Not available"}</strong>
+            </p>
+            <p>
+              Winners: <strong className="text-on-surface">3-match {match3}, 4-match {match4}, 5-match {match5}</strong>
+            </p>
+            <p>
+              5-match outcome: <strong className="text-on-surface">{match5 > 0 ? "Jackpot won" : `Rolled over ${money(rolloverOut)}`}</strong>
+            </p>
+          </div>
+        </article>
+
+        <article className="rounded-2xl bg-surface-container-lowest p-6 shadow-sm">
+          <h3 className="font-headline text-2xl font-bold">Recent Activity</h3>
+          {activityFeed?.length ? (
+            <ul className="mt-4 space-y-3 text-sm text-on-surface-variant">
+              {activityFeed.map((item) => (
+                <li key={item.id} className="rounded-xl bg-surface-container-low px-4 py-3">
+                  <p className="font-semibold text-on-surface">{item.message}</p>
+                  <p className="mt-1 text-xs">{formatActivityTime(item.createdAt)}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-4 text-sm text-on-surface-variant">No recent activity yet.</p>
+          )}
+        </article>
       </section>
     </>
   );
