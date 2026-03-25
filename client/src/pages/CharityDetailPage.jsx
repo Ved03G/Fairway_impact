@@ -1,15 +1,20 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
 
 export default function CharityDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { session, user } = useAuth();
   const [charity, setCharity] = useState(null);
   const [donations, setDonations] = useState([]);
   const [amount, setAmount] = useState("25");
   const [note, setNote] = useState("");
+  const [currentContributionPercent, setCurrentContributionPercent] = useState(10);
+  const [selectedCharityId, setSelectedCharityId] = useState("");
+  const [savingPreference, setSavingPreference] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -25,14 +30,45 @@ export default function CharityDetailPage() {
   }, [id]);
 
   useEffect(() => {
+    const donationResult = String(searchParams.get("donation") || "").toLowerCase();
+
+    if (donationResult === "success") {
+      setMessage("Donation successful. Thank you for supporting this charity.");
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("donation");
+        return next;
+      });
+    }
+
+    if (donationResult === "cancel") {
+      setMessage("Donation was canceled. You can try again anytime.");
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("donation");
+        return next;
+      });
+    }
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
     if (!session?.access_token) {
       setDonations([]);
       return;
     }
 
-    apiGet("/api/charities/donations/me", session.access_token)
-      .then((payload) => {
-        setDonations(payload.items || []);
+    Promise.all([
+      apiGet("/api/charities/donations/me", session.access_token),
+      apiGet("/api/charities/preference/me", session.access_token),
+    ])
+      .then(([donationPayload, preferencePayload]) => {
+        setDonations(donationPayload.items || []);
+
+        const preference = preferencePayload.preference;
+        if (preference?.charity_id) {
+          setSelectedCharityId(preference.charity_id);
+          setCurrentContributionPercent(Number(preference.current_contribution_percent ?? preference.contribution_percent ?? 10));
+        }
       })
       .catch(() => {
         setDonations([]);
@@ -67,21 +103,48 @@ export default function CharityDetailPage() {
     setMessage("");
 
     try {
-      const payload = await apiPost(`/api/charities/${id}/donate`, session.access_token, {
+      const payload = await apiPost("/api/stripe/donation-checkout-session", session.access_token, {
+        charityId: id,
         amount: Number(amount),
         note,
       });
 
-      setMessage(payload.message || "Donation saved");
-      setAmount("25");
-      setNote("");
+      if (!payload.checkoutUrl) {
+        throw new Error("Checkout URL missing");
+      }
 
-      const donationList = await apiGet("/api/charities/donations/me", session.access_token);
-      setDonations(donationList.items || []);
+      window.location.href = payload.checkoutUrl;
     } catch (err) {
       setError(err.message || "Donation failed");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function selectThisCharity() {
+    if (!session?.access_token) {
+      navigate("/login", { state: { from: `/charities/${id}` } });
+      return;
+    }
+
+    setSavingPreference(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const payload = await apiPost("/api/charities/preference", session.access_token, {
+        charityId: id,
+        contributionPercent: currentContributionPercent,
+      });
+
+      const updated = payload.preference;
+      setSelectedCharityId(updated?.charity_id || id);
+      setCurrentContributionPercent(Number(updated?.current_contribution_percent ?? updated?.contribution_percent ?? 10));
+      setMessage(payload.message || "Charity selected for your impact contribution.");
+    } catch (err) {
+      setError(err.message || "Failed to select charity");
+    } finally {
+      setSavingPreference(false);
     }
   }
 
@@ -146,6 +209,15 @@ export default function CharityDetailPage() {
                 </p>
 
                 <div className="mt-8 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={selectThisCharity}
+                    disabled={savingPreference || selectedCharityId === id}
+                    className="gradient-primary inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition-transform hover:scale-[1.01] disabled:opacity-60"
+                  >
+                    {selectedCharityId === id ? "Selected Charity" : savingPreference ? "Saving..." : "Select This Charity"}
+                  </button>
+
                   <Link
                     to="/charities"
                     className="inline-flex items-center gap-2 rounded-xl border border-[rgba(195,197,217,0.6)] px-5 py-3 text-sm font-bold text-on-surface transition-colors hover:border-primary hover:text-primary"
@@ -224,10 +296,10 @@ export default function CharityDetailPage() {
 
                   <button
                     type="submit"
-                    disabled={busy}
+                    disabled={busy || !session?.access_token}
                     className="gradient-primary mt-2 rounded-xl px-5 py-3 font-headline text-base font-bold text-white transition-transform hover:scale-[1.01] disabled:opacity-60"
                   >
-                    {busy ? "Saving..." : "Donate now"}
+                    {!session?.access_token ? "Login to Donate" : busy ? "Redirecting..." : "Donate now"}
                   </button>
                 </form>
               </article>

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { env } from "../config/env.js";
+import { getSupabaseAdminClient } from "../config/supabase.js";
 import { getStripeClient, hasStripeConfig } from "../config/stripe.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { allocateCharityContributionFromInvoice, syncSubscriptionFromStripe } from "../services/subscriptionSync.js";
@@ -16,6 +17,81 @@ function getPlanPriceId(planType) {
   }
 
   return null;
+}
+
+function getDbClient() {
+  return getSupabaseAdminClient();
+}
+
+function toAmountCents(value) {
+  const amount = Number(value);
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return null;
+  }
+
+  return Math.round(amount * 100);
+}
+
+async function recordDirectDonationFromCheckoutSession(session) {
+  const db = getDbClient();
+
+  if (!db) {
+    return { recorded: false, reason: "missing-admin-client" };
+  }
+
+  const sessionId = String(session?.id || "").trim();
+  const userId = String(session?.metadata?.userId || session?.client_reference_id || "").trim();
+  const charityId = String(session?.metadata?.charityId || "").trim();
+  const amountCents = Number(session?.amount_total || 0);
+  const userNote = String(session?.metadata?.note || "").trim();
+
+  if (!sessionId || !userId || !charityId || amountCents <= 0) {
+    return { recorded: false, reason: "invalid-session-metadata" };
+  }
+
+  const systemNote = `Stripe direct donation: ${sessionId}`;
+  const note = userNote ? `${systemNote} | ${userNote.slice(0, 180)}` : systemNote;
+
+  const { data: existing } = await db
+    .from("independent_donations")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("note", note)
+    .maybeSingle();
+
+  if (existing?.id) {
+    return { recorded: false, reason: "already-recorded", donationId: existing.id };
+  }
+
+  const { data: charity } = await db
+    .from("charities")
+    .select("id")
+    .eq("id", charityId)
+    .maybeSingle();
+
+  if (!charity?.id) {
+    return { recorded: false, reason: "charity-not-found" };
+  }
+
+  const { data, error } = await db
+    .from("independent_donations")
+    .insert({
+      user_id: userId,
+      charity_id: charityId,
+      amount_cents: amountCents,
+      currency: session?.currency || "usd",
+      note,
+      donated_at: new Date().toISOString(),
+    })
+    .select("id")
+    .single();
+
+  if (error) {
+    return { recorded: false, reason: error.message };
+  }
+
+  return { recorded: true, donationId: data?.id || null };
 }
 
 stripeRouter.get("/config", (_req, res) => {
@@ -88,6 +164,77 @@ stripeRouter.post("/checkout-session", requireAuth, async (req, res, next) => {
   }
 });
 
+stripeRouter.post("/donation-checkout-session", requireAuth, async (req, res, next) => {
+  try {
+    const stripe = getStripeClient();
+    const db = getDbClient();
+
+    if (!stripe) {
+      return res.status(500).json({ error: "Stripe is not configured" });
+    }
+
+    if (!db) {
+      return res.status(500).json({ error: "Supabase is not configured" });
+    }
+
+    const charityId = String(req.body?.charityId || "").trim();
+    const amountCents = toAmountCents(req.body?.amount);
+    const note = req.body?.note ? String(req.body.note).trim().slice(0, 180) : "";
+
+    if (!charityId) {
+      return res.status(400).json({ error: "charityId is required" });
+    }
+
+    if (!amountCents || amountCents <= 0) {
+      return res.status(400).json({ error: "amount must be a positive number" });
+    }
+
+    const { data: charity, error: charityError } = await db
+      .from("charities")
+      .select("id,name,is_active")
+      .eq("id", charityId)
+      .maybeSingle();
+
+    if (charityError || !charity?.id || !charity?.is_active) {
+      return res.status(404).json({ error: "Charity not found" });
+    }
+
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      payment_method_types: ["card"],
+      customer_email: req.user.email,
+      line_items: [
+        {
+          price_data: {
+            currency: "usd",
+            product_data: {
+              name: `Direct Donation: ${charity.name}`,
+            },
+            unit_amount: amountCents,
+          },
+          quantity: 1,
+        },
+      ],
+      client_reference_id: req.user.id,
+      metadata: {
+        type: "direct_donation",
+        userId: req.user.id,
+        charityId,
+        note,
+      },
+      success_url: `${env.appBaseUrl}/charities/${charityId}?donation=success`,
+      cancel_url: `${env.appBaseUrl}/charities/${charityId}?donation=cancel`,
+    });
+
+    return res.status(200).json({
+      checkoutUrl: session.url,
+      sessionId: session.id,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 stripeRouter.post("/webhook", async (req, res) => {
   const stripe = getStripeClient();
 
@@ -123,6 +270,10 @@ stripeRouter.post("/webhook", async (req, res) => {
             fallbackPlanType: session.metadata?.planType,
             checkoutAmountCents: session.amount_total,
           });
+        }
+
+        if (session.mode === "payment" && session.metadata?.type === "direct_donation") {
+          await recordDirectDonationFromCheckoutSession(session);
         }
         break;
       }

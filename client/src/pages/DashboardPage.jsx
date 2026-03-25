@@ -428,6 +428,19 @@ export default function DashboardPage() {
   const recentWinners = (drawSummary?.winnings?.items || []).slice(0, 2);
   const latestOutcomeMessage = drawSummary?.latestOutcome?.message || "";
   const latestWinner = recentWinners[0] || null;
+  const participationEntries = Number(drawSummary?.participation?.drawsEntered || 0);
+  const isEnteredInDraw = participationEntries > 0;
+  const drawStatusLabel = hasActiveSubscription
+    ? (isEnteredInDraw ? "Entered" : "Awaiting Entry")
+    : "Not eligible (Subscribe to join)";
+  const nextDrawLabel = drawSummary?.participation?.upcomingDraw?.draw_month
+    ? new Date(drawSummary.participation.upcomingDraw.draw_month).toLocaleDateString(undefined, { month: "long", year: "numeric" })
+    : "TBD";
+  const latestPublishedNumbers = Array.isArray(drawSummary?.latestPublished?.drawn_numbers)
+    ? drawSummary.latestPublished.drawn_numbers
+    : [];
+  const latestPublishedEntry = (drawSummary?.entries || []).find((entry) => entry?.draws?.status === "published");
+  const latestPublishedMatchCount = Number(latestPublishedEntry?.matched_count || 0);
 
   function verificationLabel(status) {
     if (status === "approved") {
@@ -452,17 +465,15 @@ export default function DashboardPage() {
   const drawCards = [
     {
       title: "The Invitational",
-      value: `$${(totalWon > 0 ? totalWon : 5000).toLocaleString()}`,
-      status: (drawSummary?.participation?.drawsEntered || 0) > 0 ? "Registered" : "Ready to Enter",
+      value: `$${totalWon.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
+      status: isEnteredInDraw ? "Registered" : "Ready to Enter",
       icon: "confirmation_number",
       tone: "text-primary",
     },
     {
       title: "The Open Draw",
-      value: drawSummary?.participation?.upcomingDraw?.draw_month
-        ? new Date(drawSummary.participation.upcomingDraw.draw_month).toLocaleDateString()
-        : "TBD",
-      status: "Join Draw",
+      value: nextDrawLabel,
+      status: drawStatusLabel,
       icon: "calendar_month",
       tone: "text-on-surface-variant",
     },
@@ -557,6 +568,9 @@ export default function DashboardPage() {
                   {subscription?.current_period_end
                     ? `Renews on ${new Date(subscription.current_period_end).toLocaleDateString()}`
                     : "Complete checkout to activate membership"}
+                </p>
+                <p className={`text-xs font-bold uppercase tracking-widest ${hasActiveSubscription ? "text-emerald-700" : "text-red-700"}`}>
+                  Status: {hasActiveSubscription ? "Active" : "Inactive"}
                 </p>
               </div>
             </div>
@@ -790,15 +804,22 @@ export default function DashboardPage() {
                 <p className="text-[11px] text-on-surface-variant">
                   Last 3 months ${(Number(donationSummary?.threeMonthCents || 0) / 100).toFixed(2)}
                 </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllocationEditor((prev) => !prev)}
+                    className="rounded-xl border border-primary py-3 text-xs font-headline font-bold text-primary transition-colors hover:bg-[rgba(0,62,199,0.05)]"
+                  >
+                    {showAllocationEditor ? "Hide Charity Settings" : "Change Charity"}
+                  </button>
+                  <Link
+                    to={currentCharity ? `/charities/${currentCharity.id}` : "/charities"}
+                    className="rounded-xl bg-primary py-3 text-center text-xs font-headline font-bold text-white transition-colors hover:bg-primary/90"
+                  >
+                    Donate More
+                  </Link>
+                </div>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setShowAllocationEditor((prev) => !prev)}
-                className="relative z-10 w-full rounded-xl border border-primary py-4 font-headline font-bold text-primary transition-colors hover:bg-[rgba(0,62,199,0.05)]"
-              >
-                {showAllocationEditor ? "Hide Allocation" : "Modify Allocation"}
-              </button>
 
               {showAllocationEditor ? (
                 <form onSubmit={saveCharityPreference} className="relative z-10 grid gap-3">
@@ -848,22 +869,26 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between">
               <div className="space-y-1">
                 <h2 className="font-headline text-2xl font-bold tracking-tight">Upcoming Draw Cycle</h2>
-                <p className="text-xs font-medium uppercase tracking-widest text-on-surface-variant">
-                  Entry period active
-                </p>
+                <p className="text-xs font-medium uppercase tracking-widest text-on-surface-variant">Status: {drawStatusLabel}</p>
               </div>
-              <div className="flex -space-x-3">
-                {String(displayName)
-                  .split(" ")
-                  .map((part) => part[0])
-                  .slice(0, 1)
-                  .concat(["AS", "BK"])
-                  .map((tag) => (
-                    <div key={tag} className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-surface bg-surface-container-high text-[10px] font-bold">
-                      {tag}
-                    </div>
-                  ))}
-              </div>
+              <p className="text-xs font-semibold text-on-surface-variant">Entries: {participationEntries}</p>
+            </div>
+
+            <div className="rounded-xl bg-surface-container-lowest p-4">
+              <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Participation Snapshot</p>
+              <p className="mt-2 text-sm text-on-surface-variant">Next draw: {nextDrawLabel}</p>
+              {latestPublishedNumbers.length > 0 ? (
+                <>
+                  <p className="mt-2 text-sm text-on-surface-variant">
+                    Last draw numbers: {latestPublishedNumbers.join(", ")}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-primary">
+                    You matched: {latestPublishedMatchCount} number{latestPublishedMatchCount === 1 ? "" : "s"}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-2 text-sm text-on-surface-variant">No published draw result yet.</p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
@@ -902,6 +927,9 @@ export default function DashboardPage() {
           <div className="relative flex flex-col justify-between overflow-hidden rounded-xl bg-primary p-8 text-white md:col-span-4">
             <div className="relative z-10 space-y-6">
               <h3 className="font-headline text-xl font-bold tracking-tight">Winners Circle</h3>
+              <p className="text-xs font-semibold text-white/80">
+                Total Won: ${totalWon.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+              </p>
 
               {(drawSummary?.winnings?.items || []).length === 0 ? (
                 <p className="text-xs text-white/80">No winnings yet. Keep submitting rounds and stay active in the draw cycle.</p>
@@ -945,7 +973,7 @@ export default function DashboardPage() {
                           <button
                             type="button"
                             onClick={() => uploadProof(winner.id)}
-                            disabled={proofBusyId === winner.id || !proofFiles[winner.id] || winner.payout_status === "paid" || winner.verification_status === "approved"}
+                            disabled={proofBusyId === winner.id || !proofFiles[winner.id] || winner.payout_status === "paid" || winner.verification_status === "approved" || !hasActiveSubscription}
                             className="rounded-lg bg-white/90 px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-primary disabled:opacity-50"
                           >
                             {proofBusyId === winner.id ? "Uploading..." : winner.verification_status === "rejected" ? "Re-Upload Proof" : "Upload Proof"}
