@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import UserTopNav from "../components/UserTopNav";
 import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
@@ -68,7 +68,6 @@ function winnerImage(index) {
 }
 
 export default function DrawsPage() {
-  const navigate = useNavigate();
   const { session, user } = useAuth();
   const [subscription, setSubscription] = useState(null);
   const [drawSummary, setDrawSummary] = useState(null);
@@ -266,17 +265,16 @@ export default function DrawsPage() {
     [drawSummary],
   );
 
-  async function enterDraw() {
-    const isActive = hasActiveSubscriptionAccess(subscription);
-
-    if (!isActive) {
-      setMessage("Activate your subscription to participate in the monthly draw.");
-      navigate("/dashboard");
-      return;
-    }
-
-    setMessage("You are automatically entered in active draw cycles. Keep logging scores to boost impact.");
-  }
+  const hasActiveSubscription = hasActiveSubscriptionAccess(subscription);
+  const drawsEntered = Number(drawSummary?.participation?.drawsEntered || 0);
+  const latestEntry = (drawSummary?.entries || [])[0] || null;
+  const latestWinner = (drawSummary?.winnings?.items || [])[0] || null;
+  const latestDrawNumbers = latestPublicDraw?.drawn_numbers || [];
+  const participationStatus = !hasActiveSubscription
+    ? "Not eligible - inactive subscription"
+    : drawsEntered > 0
+      ? "You are entered automatically"
+      : "No qualifying entry yet - submit scores";
 
   function sanitizeFileName(fileName) {
     return String(fileName || "proof")
@@ -381,14 +379,70 @@ export default function DrawsPage() {
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={enterDraw}
-              className="gradient-primary rounded-xl px-10 py-4 font-body text-lg font-bold text-white shadow-2xl shadow-[rgba(0,62,199,0.3)] transition-transform duration-300 hover:scale-[1.03] active:scale-95 md:px-12 md:py-5"
-            >
-              Enter This Draw
-            </button>
+            <div className="w-full max-w-3xl rounded-2xl bg-surface-container-lowest p-5 text-left shadow-xl shadow-black/5">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Your Draw Participation</p>
+              <p className="mt-2 font-headline text-2xl font-bold text-on-surface">{participationStatus}</p>
+              <p className="mt-1 text-sm text-on-surface-variant">
+                {hasActiveSubscription
+                  ? "Monthly entry is automatic for active members with recorded scores."
+                  : "Subscribe to participate in monthly draws and win rewards."}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {hasActiveSubscription ? (
+                  <Link to="/dashboard#draw-cycle" className="rounded-lg bg-primary px-4 py-2 text-xs font-bold uppercase tracking-widest text-white">
+                    View Dashboard Status
+                  </Link>
+                ) : (
+                  <Link to="/#subscriptions" className="rounded-lg bg-error px-4 py-2 text-xs font-bold uppercase tracking-widest text-white">
+                    Subscribe Now
+                  </Link>
+                )}
+              </div>
+            </div>
           </div>
+        </section>
+
+        <section className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          <article className="rounded-2xl bg-surface-container-low p-6">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Latest Draw Numbers</p>
+            {latestDrawNumbers.length === 5 ? (
+              <div className="mt-3 flex gap-2">
+                {latestDrawNumbers.map((number, idx) => (
+                  <span key={`latest-draw-${idx}`} className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-xs font-black text-white">
+                    {String(number).padStart(2, "0")}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-on-surface-variant">No published draw yet.</p>
+            )}
+          </article>
+
+          <article className="rounded-2xl bg-surface-container-low p-6">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Your Match Result</p>
+            <p className="mt-2 font-headline text-2xl font-bold">
+              {latestEntry ? `${latestEntry.matched_count} matched number${latestEntry.matched_count === 1 ? "" : "s"}` : "No result yet"}
+            </p>
+            <p className="mt-1 text-xs text-on-surface-variant">
+              {latestEntry?.draws?.draw_month
+                ? `Draw ${new Date(latestEntry.draws.draw_month).toLocaleDateString(undefined, { month: "long", year: "numeric" })}`
+                : "Results appear after published draws"}
+            </p>
+          </article>
+
+          <article className="rounded-2xl bg-surface-container-low p-6">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Your Prize Status</p>
+            {latestWinner ? (
+              <>
+                <p className="mt-2 font-headline text-2xl font-bold">{formatMoney(latestWinner.prize_cents)}</p>
+                <p className="mt-1 text-xs text-on-surface-variant">
+                  Match {latestWinner.match_tier} | Verification {latestWinner.verification_status} | Payout {latestWinner.payout_status}
+                </p>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-on-surface-variant">No winnings yet.</p>
+            )}
+          </article>
         </section>
 
         <section>

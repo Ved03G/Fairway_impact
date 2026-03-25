@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import { env } from "../config/env.js";
+import { evaluateSubscriptionAccess } from "./subscriptionAccess.js";
 
 const MIN_SCORE = 1;
 const MAX_SCORE = 45;
@@ -22,6 +23,30 @@ function uniqueRandomNumbers(count = 5) {
   }
 
   return [...set].sort((a, b) => a - b);
+}
+
+function normalizeAndValidateNumbers(input) {
+  if (!Array.isArray(input)) {
+    throw new Error("numbers must be an array of 5 unique integers between 1 and 45");
+  }
+
+  if (input.length !== 5) {
+    throw new Error("numbers must contain exactly 5 values");
+  }
+
+  const normalized = input.map((value) => Number(value));
+  const unique = new Set(normalized);
+
+  if (unique.size !== 5) {
+    throw new Error("numbers must contain 5 unique values");
+  }
+
+  const invalid = normalized.some((value) => !Number.isInteger(value) || value < MIN_SCORE || value > MAX_SCORE);
+  if (invalid) {
+    throw new Error("numbers values must be integers between 1 and 45");
+  }
+
+  return [...normalized].sort((a, b) => a - b);
 }
 
 function weightedPick(pool, weightGetter) {
@@ -143,7 +168,7 @@ function computePrizeBuckets({ basePoolCents, rolloverInCents, winnersByTier }) 
 async function fetchActiveSubscriberBase(db) {
   const { data, error } = await db
     .from("subscriptions")
-    .select("user_id,amount_cents,status,updated_at")
+    .select("user_id,amount_cents,status,current_period_end,cancel_at_period_end,updated_at")
     .in("status", ["active", "trialing"])
     .order("updated_at", { ascending: false });
 
@@ -158,7 +183,7 @@ async function fetchActiveSubscriberBase(db) {
     }
   }
 
-  return [...latestByUser.values()];
+  return [...latestByUser.values()].filter((sub) => evaluateSubscriptionAccess(sub).isActive);
 }
 
 async function fetchLatestScoresForUser(db, userId) {
@@ -202,7 +227,7 @@ async function buildDrawContext(db, drawNumbers) {
       user_id: sub.user_id,
       player_numbers: playerNumbers,
       matched_count: matched,
-      eligible: scores.length >= 5,
+      eligible: scores.length > 0,
       amount_cents: sub.amount_cents,
     });
   }
@@ -210,7 +235,7 @@ async function buildDrawContext(db, drawNumbers) {
   return { entries, freqMap, subscribers };
 }
 
-export async function runDraw({ db, mode, monthValue, createdBy, persist }) {
+export async function runDraw({ db, mode, monthValue, createdBy, persist, numbers: inputNumbers }) {
   const normalizedMode = mode === "weighted" ? "weighted" : "random";
   const drawMonth = monthKey(monthValue || new Date());
 
@@ -230,7 +255,9 @@ export async function runDraw({ db, mode, monthValue, createdBy, persist }) {
 
   let numbers;
 
-  if (normalizedMode === "weighted") {
+  if (Array.isArray(inputNumbers) && inputNumbers.length > 0) {
+    numbers = normalizeAndValidateNumbers(inputNumbers);
+  } else if (normalizedMode === "weighted") {
     const { entries, freqMap } = await buildDrawContext(db, uniqueRandomNumbers(5));
     numbers = entries.length > 0 ? generateWeightedNumbers(freqMap) : uniqueRandomNumbers(5);
   } else {
@@ -286,6 +313,46 @@ export async function runDraw({ db, mode, monthValue, createdBy, persist }) {
     updated_at: new Date().toISOString(),
   };
 
+  if (!persist) {
+    return {
+      draw: {
+        id: null,
+        ...drawPayload,
+      },
+      summary: {
+        mode: normalizedMode,
+        numbers,
+        activeSubscriberCount,
+        contributionPercent,
+        totalSubscriptionCents,
+        basePoolCents,
+        rolloverInCents,
+        rolloverOutCents: buckets.rolloverOut,
+        winners: {
+          match5: winnersByTier[5].length,
+          match4: winnersByTier[4].length,
+          match3: winnersByTier[3].length,
+        },
+        split: {
+          match5Each: buckets.tier5Each,
+          match4Each: buckets.tier4Each,
+          match3Each: buckets.tier3Each,
+        },
+      },
+      preview: {
+        totalEntries: context.entries.length,
+        sampledEntries: context.entries
+          .filter((entry) => entry.matched_count >= 3)
+          .slice(0, 25)
+          .map((entry) => ({
+            user_id: entry.user_id,
+            matched_count: entry.matched_count,
+            player_numbers: entry.player_numbers,
+          })),
+      },
+    };
+  }
+
   const { data: drawRow, error: drawUpsertError } = await db
     .from("draws")
     .upsert(drawPayload, { onConflict: "draw_month" })
@@ -294,19 +361,6 @@ export async function runDraw({ db, mode, monthValue, createdBy, persist }) {
 
   if (drawUpsertError) {
     throw new Error(drawUpsertError.message);
-  }
-
-  if (!persist) {
-    const { error: simInsertError } = await db.from("draw_simulations").insert({
-      draw_id: drawRow.id,
-      generated_numbers: numbers,
-      notes: `${normalizedMode} simulation`,
-      created_by: createdBy || null,
-    });
-
-    if (simInsertError) {
-      throw new Error(simInsertError.message);
-    }
   }
 
   if (persist) {

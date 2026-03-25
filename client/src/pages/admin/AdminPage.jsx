@@ -46,6 +46,7 @@ export default function AdminPage() {
   const [validation, setValidation] = useState(null);
   const [monthlyReport, setMonthlyReport] = useState(null);
   const [previousReport, setPreviousReport] = useState(null);
+  const [simulationPreview, setSimulationPreview] = useState(null);
   const [subscribers, setSubscribers] = useState([]);
   const [charities, setCharities] = useState([]);
   const [payoutQueue, setPayoutQueue] = useState([]);
@@ -182,6 +183,11 @@ export default function AdminPage() {
     const targetMonth = options.preferNextMonth
       ? nextMonth(selectedMonth || currentMonth)
       : selectedMonth;
+    const targetMonthIso = monthIso(targetMonth || currentMonth);
+    const canUseSimulatedNumbers = action === "publish"
+      && simulationPreview?.month === targetMonthIso
+      && Array.isArray(simulationPreview?.numbers)
+      && simulationPreview.numbers.length === 5;
 
     setBusy(true);
     setError("");
@@ -190,11 +196,27 @@ export default function AdminPage() {
     try {
       const payload = await apiPost(`/api/draws/${action}`, session.access_token, {
         mode,
-        month: monthIso(targetMonth),
+        month: targetMonthIso,
+        ...(canUseSimulatedNumbers ? { numbers: simulationPreview.numbers } : {}),
       });
 
       if (targetMonth && targetMonth !== month) {
         setMonth(targetMonth);
+      }
+
+      if (action === "simulate") {
+        setSimulationPreview({
+          month: payload?.draw?.draw_month || targetMonthIso,
+          mode: payload?.summary?.mode || mode,
+          numbers: payload?.summary?.numbers || [],
+          summary: payload?.summary || null,
+          preview: payload?.preview || null,
+          simulatedAt: new Date().toISOString(),
+        });
+      }
+
+      if (action === "publish") {
+        setSimulationPreview(null);
       }
 
       setMessage(payload.message || `${action} completed`);
@@ -208,12 +230,18 @@ export default function AdminPage() {
       ) {
         try {
           const retryMonth = nextMonth(targetMonth || selectedMonth || currentMonth);
+          const retryMonthIso = monthIso(retryMonth);
+          const retryCanUseSimulatedNumbers = simulationPreview?.month === retryMonthIso
+            && Array.isArray(simulationPreview?.numbers)
+            && simulationPreview.numbers.length === 5;
           const retryPayload = await apiPost("/api/draws/publish", session.access_token, {
             mode,
-            month: monthIso(retryMonth),
+            month: retryMonthIso,
+            ...(retryCanUseSimulatedNumbers ? { numbers: simulationPreview.numbers } : {}),
           });
 
           setMonth(retryMonth);
+          setSimulationPreview(null);
           setMessage(retryPayload.message || `publish completed for ${retryMonth}`);
           await Promise.all([loadOverview(), loadValidation(), loadMonthlyReport(), loadPayoutQueue()]);
         } catch (retryError) {
@@ -445,6 +473,7 @@ export default function AdminPage() {
           mode={mode}
           setMode={setMode}
           stats={stats}
+          simulationPreview={simulationPreview}
           winners={winners}
           charities={charities}
           payoutQueue={payoutQueue}

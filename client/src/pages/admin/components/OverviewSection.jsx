@@ -11,6 +11,7 @@ export default function OverviewSection({
   mode,
   setMode,
   stats,
+  simulationPreview,
   winners,
   charities,
   payoutQueue,
@@ -145,6 +146,30 @@ export default function OverviewSection({
                   <button type="button" onClick={onRunSimulation} disabled={busy} className="flex-1 rounded-xl bg-surface-container-high py-3 text-sm font-bold disabled:opacity-50">Run Simulation</button>
                   <button type="button" onClick={onPublishDraw} disabled={busy} className="gradient-primary flex-1 rounded-xl py-3 text-sm font-bold text-white disabled:opacity-50">Publish Draw</button>
                 </div>
+
+                {simulationPreview ? (
+                  <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-primary">Simulation Preview Ready</p>
+                    <p className="mt-2 text-xs text-on-surface-variant">
+                      Numbers: {(simulationPreview.numbers || []).join(", ")} | Match3: {simulationPreview.summary?.winners?.match3 || 0} | Match4: {simulationPreview.summary?.winners?.match4 || 0} | Match5: {simulationPreview.summary?.winners?.match5 || 0}
+                    </p>
+                    <p className="mt-2 text-[10px] text-on-surface-variant">
+                      Publish uses this preview when month matches.
+                    </p>
+
+                    {Array.isArray(simulationPreview.preview?.sampledEntries) && simulationPreview.preview.sampledEntries.length > 0 ? (
+                      <ul className="mt-3 space-y-1">
+                        {simulationPreview.preview.sampledEntries.slice(0, 5).map((entry) => (
+                          <li key={`${entry.user_id}-${entry.matched_count}`} className="text-[10px] text-on-surface-variant">
+                            {entry.user_id.slice(0, 8)}... to {entry.matched_count} match
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="text-[10px] text-on-surface-variant">Run a simulation to preview outcomes before publishing.</p>
+                )}
               </div>
             </div>
           </article>

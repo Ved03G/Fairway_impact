@@ -388,8 +388,11 @@ drawsRouter.post("/simulate", requireAuth, requireAdmin, async (req, res, next) 
       persist: false,
     });
 
-    return res.status(200).json({ message: "Simulation completed", ...result });
+    return res.status(200).json({ message: "Simulation completed (preview only, not saved)", ...result });
   } catch (error) {
+    if (/numbers must|month must/i.test(error.message || "")) {
+      return res.status(400).json({ error: error.message });
+    }
     return next(error);
   }
 });
@@ -404,6 +407,7 @@ drawsRouter.post("/publish", requireAuth, requireAdmin, async (req, res, next) =
 
     const mode = req.body?.mode || "random";
     const month = req.body?.month || null;
+    const numbers = Array.isArray(req.body?.numbers) ? req.body.numbers : undefined;
     if (month && !firstOfMonthFromInput(month)) {
       return res.status(400).json({ error: "month must be a valid date value" });
     }
@@ -414,10 +418,14 @@ drawsRouter.post("/publish", requireAuth, requireAdmin, async (req, res, next) =
       monthValue: month,
       createdBy: req.user.id,
       persist: true,
+      numbers,
     });
 
     return res.status(200).json({ message: "Draw published", ...result });
   } catch (error) {
+    if (/numbers must|month must/i.test(error.message || "")) {
+      return res.status(400).json({ error: error.message });
+    }
     return next(error);
   }
 });
