@@ -68,6 +68,18 @@ export default function LoginPage() {
     }
   }
 
+  async function ensureBackendAvailable() {
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/health`, {
+        method: "GET",
+      });
+
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
   const getNonAdminRoute = useCallback(() => {
     if (location.state?.from && location.state.from !== "/admin") {
       return location.state.from;
@@ -136,6 +148,12 @@ export default function LoginPage() {
     setSuppressAutoRedirect(true);
 
     try {
+      const backendReady = await ensureBackendAvailable();
+
+      if (!backendReady) {
+        throw new Error("Backend service is unavailable. Please try again in a moment.");
+      }
+
       if (mode === "signin") {
         const authData = await signInWithPassword({ email, password });
         const token = authData?.session?.access_token;
