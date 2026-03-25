@@ -26,7 +26,7 @@ export default function AdminShell({ activeTab, onTabChange, children }) {
     <div className="flex h-screen overflow-hidden bg-surface">
       <aside className="panel-polish sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto p-6 md:flex">
         <div className="mb-8">
-          <h1 className="font-headline text-xl font-black text-on-surface">Admin Console</h1>
+          <h1 className="font-headline text-xl font-black text-on-surface">Fairway Impact Admin</h1>
           <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant/70">Management Portal</p>
         </div>
 

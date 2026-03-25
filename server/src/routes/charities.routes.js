@@ -250,7 +250,7 @@ charitiesRouter.post("/:id/donate", requireAuth, async (req, res) => {
       user_id: req.user.id,
       charity_id: charity.id,
       amount_cents: amountCents,
-      currency: "usd",
+      currency: "inr",
       note,
       donated_at: new Date().toISOString(),
     })

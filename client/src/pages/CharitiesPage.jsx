@@ -662,7 +662,7 @@ export default function CharitiesPage() {
 
       <footer className="w-full bg-surface-container-low pb-10 pt-20">
         <div className="mx-auto flex w-full max-w-400 flex-col items-center gap-4 px-6 text-center md:px-8">
-          <span className="font-headline text-lg font-bold text-on-surface">Editorial Impact</span>
+          <span className="font-headline text-lg font-bold text-on-surface">Fairway Impact</span>
           <div className="flex flex-wrap justify-center gap-8">
             <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" href="#">
               Privacy Policy
@@ -677,7 +677,7 @@ export default function CharitiesPage() {
               Contact
             </Link>
           </div>
-          <p className="font-label text-[10px] text-on-surface-variant">© 2026 Editorial Impact. The Philanthropic Curator.</p>
+          <p className="font-label text-[10px] text-on-surface-variant">© 2026 Fairway Impact.</p>
         </div>
       </footer>
     </>

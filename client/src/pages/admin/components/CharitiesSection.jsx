@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
+import { formatInr } from "../../../lib/currency";
 
 function money(value) {
-  return `$${Number(value || 0).toLocaleString()}`;
+  return formatInr(value);
 }
 
 export default function CharitiesSection({

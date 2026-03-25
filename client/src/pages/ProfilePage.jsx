@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import UserTopNav from "../components/UserTopNav";
 import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPatch, apiPost } from "../lib/api";
+import { formatInrFromCents } from "../lib/currency";
 import { assertSupabaseClient } from "../lib/supabase";
 import AdminShell from "./admin/components/AdminShell";
 
@@ -466,9 +467,9 @@ export default function ProfilePage() {
 
         <section className="panel-polish elevate-soft mt-8 rounded-2xl p-6">
           <h2 className="font-headline text-2xl font-bold">Impact Summary</h2>
-          <p className="mt-2 text-sm text-on-surface-variant">This Month: ${(Number(donationSummary.monthCents || 0) / 100).toFixed(2)}</p>
-          <p className="mt-1 text-sm text-on-surface-variant">Total: ${(Number(donationSummary.totalCents || 0) / 100).toFixed(2)}</p>
-          <p className="mt-1 text-sm text-on-surface-variant">Last 3 Months: ${(Number(donationSummary.threeMonthCents || 0) / 100).toFixed(2)}</p>
+          <p className="mt-2 text-sm text-on-surface-variant">This Month: {formatInrFromCents(Number(donationSummary.monthCents || 0))}</p>
+          <p className="mt-1 text-sm text-on-surface-variant">Total: {formatInrFromCents(Number(donationSummary.totalCents || 0))}</p>
+          <p className="mt-1 text-sm text-on-surface-variant">Last 3 Months: {formatInrFromCents(Number(donationSummary.threeMonthCents || 0))}</p>
           <p className="mt-1 text-sm text-on-surface-variant">Donation Count: {Number(donationSummary.donationCount || 0).toLocaleString()}</p>
         </section>
 

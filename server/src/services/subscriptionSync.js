@@ -167,7 +167,7 @@ export async function syncSubscriptionFromStripe({
     plan_type: inferredPlanType,
     status: stripeSubscription?.status || "inactive",
     amount_cents: toCents(amount ?? checkoutAmountCents),
-    currency: stripeSubscription?.currency || "usd",
+    currency: stripeSubscription?.currency || "inr",
     current_period_start: toIsoDate(stripeSubscription?.current_period_start),
     current_period_end: toIsoDate(stripeSubscription?.current_period_end),
     cancel_at_period_end: Boolean(stripeSubscription?.cancel_at_period_end),
@@ -247,7 +247,7 @@ export async function allocateCharityContributionFromInvoice({ invoice, userId }
     user_id: resolvedUserId,
     charity_id: preference.charity_id,
     amount_cents: amountCents,
-    currency: invoice.currency || "usd",
+    currency: invoice.currency || "inr",
     note: invoiceNote,
     donated_at: paidAt,
   });

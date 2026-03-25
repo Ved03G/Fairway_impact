@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import UserTopNav from "../components/UserTopNav";
 import { useAuth } from "../context/AuthContext";
 import { apiDelete, apiGet, apiPatch, apiPost } from "../lib/api";
+import { formatInr, formatInrFromCents } from "../lib/currency";
 import { assertSupabaseClient } from "../lib/supabase";
 
 function hasActiveSubscriptionAccess(subscription) {
@@ -465,7 +466,7 @@ export default function DashboardPage() {
   const drawCards = [
     {
       title: "The Invitational",
-      value: `$${totalWon.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
+      value: formatInr(totalWon, { maximumFractionDigits: 2 }),
       status: isEnteredInDraw ? "Registered" : "Ready to Enter",
       icon: "confirmation_number",
       tone: "text-primary",
@@ -479,17 +480,18 @@ export default function DashboardPage() {
     },
     {
       title: "Impact Masters",
-      value: `$${(Number(drawSummary?.latestPrizePool?.subscription_pool_cents || 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+      value: formatInrFromCents(Number(drawSummary?.latestPrizePool?.subscription_pool_cents || 0), { maximumFractionDigits: 0 }),
       status: "Monthly Prize Pool",
       icon: "emoji_events",
       tone: "text-tertiary",
     },
     {
       title: "Jackpot (5 Match)",
-      value: `$${(
-        (Number(drawSummary?.latestPrizePool?.tier_5_cents || 0)
-          + Number(drawSummary?.latestPrizePool?.rollover_in_cents || 0)) / 100
-      ).toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+      value: formatInrFromCents(
+        Number(drawSummary?.latestPrizePool?.tier_5_cents || 0)
+          + Number(drawSummary?.latestPrizePool?.rollover_in_cents || 0),
+        { maximumFractionDigits: 0 },
+      ),
       status: Number(drawSummary?.latestPrizePool?.rollover_in_cents || 0) > 0 ? "Rollover Included" : "Base Jackpot",
       icon: "workspace_premium",
       tone: "text-primary",
@@ -517,7 +519,7 @@ export default function DashboardPage() {
               </span>
               <div>
                 <p className="font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant">Total Impact</p>
-                <p className="font-headline text-2xl font-bold text-on-surface">${impactDisplayValue.toFixed(2)}</p>
+                <p className="font-headline text-2xl font-bold text-on-surface">{formatInr(impactDisplayValue, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
               </div>
             </div>
           </div>
@@ -791,18 +793,18 @@ export default function DashboardPage() {
                   </p>
                 ) : null}
                 <p className="text-xs font-semibold text-primary">
-                  Monthly Contribution ${(Number.isFinite(monthlyCharityContribution) ? monthlyCharityContribution : 0).toFixed(2)}
+                  Monthly Contribution {formatInr(Number.isFinite(monthlyCharityContribution) ? monthlyCharityContribution : 0, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
                 <p className="text-xs font-semibold text-tertiary">
-                  Tracked This Month ${(Number(donationSummary?.monthCents || 0) / 100).toFixed(2)}
+                  Tracked This Month {formatInrFromCents(Number(donationSummary?.monthCents || 0), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
                 <p className="text-[11px] text-on-surface-variant">
-                  Total contributed ${(Number(donationSummary?.totalCents || 0) / 100).toFixed(2)}
+                  Total contributed {formatInrFromCents(Number(donationSummary?.totalCents || 0), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   {" "}
                   ({(Number(donationSummary?.donationCount || 0)).toLocaleString()} contributions)
                 </p>
                 <p className="text-[11px] text-on-surface-variant">
-                  Last 3 months ${(Number(donationSummary?.threeMonthCents || 0) / 100).toFixed(2)}
+                  Last 3 months {formatInrFromCents(Number(donationSummary?.threeMonthCents || 0), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <button
@@ -911,7 +913,7 @@ export default function DashboardPage() {
               <div className="rounded-xl bg-surface-container-lowest p-4">
                 <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Draw Result</p>
                 <p className="mt-2 text-sm text-on-surface-variant">
-                  You won ${(Number(latestWinner.prize_cents || 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })} on a {latestWinner.match_tier}-match tier.
+                  You won {formatInrFromCents(Number(latestWinner.prize_cents || 0), { maximumFractionDigits: 2 })} on a {latestWinner.match_tier}-match tier.
                 </p>
                 <p className="mt-1 text-xs text-on-surface-variant">
                   Shared with {Number(latestWinner.shared_with_count || 1)} winner{Number(latestWinner.shared_with_count || 1) === 1 ? "" : "s"}.
@@ -928,7 +930,7 @@ export default function DashboardPage() {
             <div className="relative z-10 space-y-6">
               <h3 className="font-headline text-xl font-bold tracking-tight">Winners Circle</h3>
               <p className="text-xs font-semibold text-white/80">
-                Total Won: ${totalWon.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                Total Won: {formatInr(totalWon, { maximumFractionDigits: 2 })}
               </p>
 
               {(drawSummary?.winnings?.items || []).length === 0 ? (
@@ -938,7 +940,7 @@ export default function DashboardPage() {
                   {recentWinners.map((winner) => (
                     <div key={winner.id} className="space-y-2 rounded-lg bg-[rgba(255,255,255,0.06)] p-3">
                       <p className="text-xs font-bold">Match {winner.match_tier}</p>
-                      <p className="text-[10px] text-white/80">Prize ${(Number(winner.prize_cents || 0) / 100).toFixed(2)}</p>
+                      <p className="text-[10px] text-white/80">Prize {formatInrFromCents(Number(winner.prize_cents || 0), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                       <p className="text-[10px] text-white/80">
                         Verification {verificationLabel(winner.verification_status)} | {payoutLabel(winner.payout_status)}
                       </p>

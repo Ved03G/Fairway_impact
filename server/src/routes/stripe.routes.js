@@ -80,7 +80,7 @@ async function recordDirectDonationFromCheckoutSession(session) {
       user_id: userId,
       charity_id: charityId,
       amount_cents: amountCents,
-      currency: session?.currency || "usd",
+      currency: session?.currency || "inr",
       note,
       donated_at: new Date().toISOString(),
     })
@@ -206,7 +206,7 @@ stripeRouter.post("/donation-checkout-session", requireAuth, async (req, res, ne
       line_items: [
         {
           price_data: {
-            currency: "usd",
+            currency: "inr",
             product_data: {
               name: `Direct Donation: ${charity.name}`,
             },

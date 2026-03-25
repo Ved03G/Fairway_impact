@@ -30,7 +30,7 @@ export default function AppLayout() {
     <main className="mx-auto min-h-screen w-full max-w-6xl px-6 py-8 md:px-10">
       <header className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <Link to="/" className="text-sm font-bold uppercase tracking-[0.22em] text-(--ocean)">
-          Fairway Gives
+          Fairway Impact
         </Link>
 
         <nav className="flex items-center gap-2 rounded-full border border-black/10 bg-white/70 p-1 backdrop-blur">

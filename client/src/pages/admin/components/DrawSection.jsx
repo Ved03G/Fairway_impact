@@ -1,5 +1,7 @@
+import { formatInrFromCents } from "../../../lib/currency";
+
 function money(cents) {
-  return `$${(Number(cents || 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+  return formatInrFromCents(cents, { maximumFractionDigits: 0 });
 }
 
 export default function DrawSection({

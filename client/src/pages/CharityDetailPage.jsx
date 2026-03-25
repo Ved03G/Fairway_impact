@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
+import { formatInrFromCents } from "../lib/currency";
 
 export default function CharityDetailPage() {
   const { id } = useParams();
@@ -153,7 +154,7 @@ export default function CharityDetailPage() {
       <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.7)] shadow-xl shadow-black/5 backdrop-blur-md">
         <div className="mx-auto flex h-20 w-full max-w-400 items-center justify-between px-6 md:px-8">
           <Link to="/" className="font-headline text-2xl font-black tracking-tight text-on-surface">
-            Editorial Impact
+            Fairway Impact
           </Link>
           <div className="hidden items-center gap-8 md:flex">
             <Link to="/dashboard" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
@@ -248,7 +249,7 @@ export default function CharityDetailPage() {
                   <div className="rounded-xl bg-white/10 p-4">
                     <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/75">Recent Total</p>
                     <p className="mt-1 font-headline text-3xl font-black">
-                      ${(relatedDonations.reduce((sum, item) => sum + Number(item.amount_cents || 0), 0) / 100).toFixed(2)}
+                      {formatInrFromCents(relatedDonations.reduce((sum, item) => sum + Number(item.amount_cents || 0), 0))}
                     </p>
                   </div>
 
@@ -282,7 +283,7 @@ export default function CharityDetailPage() {
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     className="h-12 rounded-xl border border-[rgba(195,197,217,0.65)] bg-surface-container-lowest px-4 text-sm font-semibold text-on-surface"
-                    placeholder="Amount (USD)"
+                    placeholder="Amount (INR)"
                     required
                   />
 
@@ -317,7 +318,7 @@ export default function CharityDetailPage() {
                     relatedDonations.map((item) => (
                       <li key={item.id} className="rounded-xl bg-surface-container-low p-4">
                         <p className="font-headline text-xl font-bold text-on-surface">
-                          ${(Number(item.amount_cents || 0) / 100).toFixed(2)}
+                          {formatInrFromCents(Number(item.amount_cents || 0))}
                         </p>
                         <p className="text-xs text-on-surface-variant">{new Date(item.donated_at).toLocaleString()}</p>
                         {item.note ? <p className="mt-2 text-xs text-on-surface-variant">{item.note}</p> : null}
@@ -359,7 +360,7 @@ export default function CharityDetailPage() {
 
       <footer className="w-full bg-surface-container-low pb-10 pt-20">
         <div className="mx-auto flex w-full max-w-400 flex-col items-center gap-4 px-6 text-center md:px-8">
-          <span className="font-headline text-lg font-bold text-on-surface">Editorial Impact</span>
+          <span className="font-headline text-lg font-bold text-on-surface">Fairway Impact</span>
           <div className="flex flex-wrap justify-center gap-8">
             <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">
               Privacy Policy
@@ -374,7 +375,7 @@ export default function CharityDetailPage() {
               Contact
             </Link>
           </div>
-          <p className="font-label text-[10px] text-[rgba(67,70,86,0.4)]">© 2026 Editorial Impact. The Philanthropic Curator.</p>
+          <p className="font-label text-[10px] text-[rgba(67,70,86,0.4)]">© 2026 Fairway Impact.</p>
         </div>
       </footer>
     </>

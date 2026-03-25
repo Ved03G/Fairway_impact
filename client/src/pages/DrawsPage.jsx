@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import UserTopNav from "../components/UserTopNav";
 import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
+import { formatInrFromCents } from "../lib/currency";
 import { assertSupabaseClient } from "../lib/supabase";
 
 function hasActiveSubscriptionAccess(subscription) {
@@ -29,7 +30,7 @@ function hasActiveSubscriptionAccess(subscription) {
 }
 
 function formatMoney(cents) {
-  return `$${(Number(cents || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return formatInrFromCents(cents, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function toMonthLabel(value) {
@@ -665,8 +666,8 @@ export default function DrawsPage() {
 
       <footer className="w-full bg-surface-container-low pb-10 pt-20">
         <div className="mx-auto flex w-full max-w-400 flex-col items-center gap-4 px-6 text-center md:px-8">
-          <span className="font-headline text-lg font-bold text-on-surface">Editorial Impact</span>
-          <p className="font-label text-xs uppercase tracking-wide text-on-surface-variant">© 2026 Editorial Impact. The Philanthropic Curator.</p>
+          <span className="font-headline text-lg font-bold text-on-surface">Fairway Impact</span>
+          <p className="font-label text-xs uppercase tracking-wide text-on-surface-variant">© 2026 Fairway Impact.</p>
           <div className="flex flex-wrap justify-center gap-8">
             <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" href="#">
               Privacy Policy

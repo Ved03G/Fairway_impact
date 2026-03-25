@@ -901,7 +901,7 @@ adminRouter.get("/activity", requireAuth, requireAdmin, async (req, res) => {
     activities.push({
       id: `winner-${winner.id}`,
       type: "winner",
-      message: `${winner.profiles?.full_name || "A player"} won $${(Number(winner.prize_cents || 0) / 100).toFixed(2)} (${winner.match_tier}-match)`,
+      message: `${winner.profiles?.full_name || "A player"} won ₹${(Number(winner.prize_cents || 0) / 100).toFixed(2)} (${winner.match_tier}-match)`,
       createdAt: winner.created_at,
     });
   });

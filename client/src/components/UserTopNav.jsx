@@ -17,7 +17,7 @@ export default function UserTopNav({ active = "" }) {
     <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.78)] shadow-xl shadow-black/5 backdrop-blur-md">
       <div className="mx-auto flex h-20 w-full max-w-400 items-center justify-between px-6 md:px-8">
         <Link to="/" className="font-headline text-2xl font-black tracking-tight text-on-surface">
-          Editorial Impact
+          Fairway Impact
         </Link>
 
         <div className="hidden items-center gap-4 md:flex">

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
+import { formatInr, formatInrFromCents } from "../lib/currency";
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -72,7 +73,7 @@ export default function HomePage() {
       <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.7)] shadow-xl shadow-black/5 backdrop-blur-md">
         <div className="mx-auto flex h-20 w-full max-w-400 items-center justify-between px-6 md:px-8">
           <Link to="/" className="font-headline text-2xl font-black tracking-tight text-on-surface">
-            Editorial Impact
+            Fairway Impact
           </Link>
           <div className="hidden items-center gap-8 md:flex">
             <a className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary" href="#home">
@@ -219,7 +220,7 @@ export default function HomePage() {
               </div>
               <div className="absolute -bottom-10 -right-10 hidden max-w-xs rounded-xl bg-surface-container-lowest p-8 shadow-xl shadow-black/10 md:block">
                 <p className="mb-2 font-headline font-bold text-tertiary">Total Impact to Date</p>
-                <p className="font-headline text-4xl font-black text-on-surface">$2.4M</p>
+                <p className="font-headline text-4xl font-black text-on-surface">₹2.4M</p>
                 <p className="mt-2 text-sm text-on-surface-variant">
                   Delivered to local projects through memberships and independent donations.
                 </p>
@@ -260,12 +261,12 @@ export default function HomePage() {
               </p>
               <p className="text-sm font-bold text-primary">
                 {publicPoolCents > 0
-                  ? `This month pool ${`$${(publicPoolCents / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`} • Jackpot ${`$${(publicJackpotCents / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`}`
+                  ? `This month pool ${formatInrFromCents(publicPoolCents, { maximumFractionDigits: 0 })} • Jackpot ${formatInrFromCents(publicJackpotCents, { maximumFractionDigits: 0 })}`
                   : "Prize pool updates after first published draw"}
               </p>
               {Number(latestPublicPrizePool?.rollover_out_cents || 0) > 0 ? (
                 <p className="text-xs font-semibold text-tertiary">
-                  No 5-match winner last draw. Rollover carried: ${`${(Number(latestPublicPrizePool.rollover_out_cents || 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
+                  No 5-match winner last draw. Rollover carried: {formatInrFromCents(Number(latestPublicPrizePool.rollover_out_cents || 0), { maximumFractionDigits: 0 })}
                 </p>
               ) : null}
               {latestPublicDraw?.draw_month ? (
@@ -368,7 +369,7 @@ export default function HomePage() {
                 <div className="space-y-2">
                   <h3 className="font-headline text-2xl font-bold">Monthly Impact</h3>
                   <div className="flex items-baseline gap-1">
-                    <span className="font-headline text-5xl font-black text-on-surface">$20</span>
+                    <span className="font-headline text-5xl font-black text-on-surface">{formatInr(20, { maximumFractionDigits: 0 })}</span>
                     <span className="font-bold text-on-surface-variant">/mo</span>
                   </div>
                 </div>
@@ -398,12 +399,12 @@ export default function HomePage() {
 
               <div className="relative space-y-8 overflow-hidden rounded-xl bg-on-surface p-10 transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-[rgba(0,62,199,0.24)]">
                 <div className="absolute right-6 top-6 rounded-full bg-primary px-3 py-1 text-[10px] font-black uppercase tracking-tight text-on-primary">
-                  Save $60
+                  Save ₹60
                 </div>
                 <div className="space-y-2">
                   <h3 className="font-headline text-2xl font-bold text-white">Annual Legacy</h3>
                   <div className="flex items-baseline gap-1 text-white">
-                    <span className="font-headline text-5xl font-black">$180</span>
+                    <span className="font-headline text-5xl font-black">{formatInr(180, { maximumFractionDigits: 0 })}</span>
                     <span className="font-bold text-slate-400">/yr</span>
                   </div>
                 </div>
@@ -487,7 +488,7 @@ export default function HomePage() {
               Join the <span className="text-primary">Movement.</span>
             </h2>
             <p className="mx-auto max-w-2xl text-2xl text-on-surface-variant">
-              Your next round could change a life. Start your journey with Editorial Impact today.
+              Your next round could change a life. Start your journey with Fairway Impact today.
             </p>
             <div className="pt-8">
               <a
@@ -505,7 +506,7 @@ export default function HomePage() {
 
       <footer className="w-full bg-surface-container-low pb-10 pt-20">
         <div className="mx-auto flex w-full max-w-400 flex-col items-center gap-8 px-6 md:px-8">
-          <div className="font-headline text-xl font-bold text-on-surface">Editorial Impact</div>
+          <div className="font-headline text-xl font-bold text-on-surface">Fairway Impact</div>
           <nav className="flex flex-wrap justify-center gap-8">
             <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" href="#">
               Privacy Policy
@@ -522,7 +523,7 @@ export default function HomePage() {
           </nav>
           <div className="mt-10 w-full border-t border-[rgba(195,197,217,0.1)] pt-10 text-center">
             <p className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant">
-              © 2026 Editorial Impact. The Philanthropic Curator.
+              © 2026 Fairway Impact.
             </p>
           </div>
         </div>
