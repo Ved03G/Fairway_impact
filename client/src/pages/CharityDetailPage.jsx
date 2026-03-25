@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { apiGet, apiPost } from "../lib/api";
 
 export default function CharityDetailPage() {
   const { id } = useParams();
-  const { session } = useAuth();
+  const { session, user } = useAuth();
   const [charity, setCharity] = useState(null);
   const [donations, setDonations] = useState([]);
   const [amount, setAmount] = useState("25");
@@ -39,6 +39,20 @@ export default function CharityDetailPage() {
       });
   }, [session]);
 
+  const relatedDonations = donations.filter((item) => item?.charities?.id === id);
+
+  function donationCountLabel() {
+    if (relatedDonations.length > 0) {
+      return `${relatedDonations.length} contributions tracked`;
+    }
+
+    if (!session?.access_token) {
+      return "Login to view your giving history";
+    }
+
+    return "No contributions yet";
+  }
+
   async function donate(event) {
     event.preventDefault();
 
@@ -71,82 +85,199 @@ export default function CharityDetailPage() {
   }
 
   return (
-    <section className="grid gap-4">
-      {!charity ? <p className="text-sm text-slate-600">Loading charity profile...</p> : null}
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+    <>
+      <nav className="fixed top-0 z-50 w-full bg-[rgba(249,249,252,0.7)] shadow-xl shadow-black/5 backdrop-blur-md">
+        <div className="mx-auto flex h-20 w-full max-w-400 items-center justify-between px-6 md:px-8">
+          <Link to="/" className="font-headline text-2xl font-black tracking-tight text-on-surface">
+            Editorial Impact
+          </Link>
+          <div className="hidden items-center gap-8 md:flex">
+            <Link to="/dashboard" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
+              Dashboard
+            </Link>
+            <Link to="/draws" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
+              Draws
+            </Link>
+            <Link to="/charities" className="border-b-2 border-primary font-headline text-lg font-bold tracking-tight text-primary">
+              Charity
+            </Link>
+            <Link to="/#impact" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors duration-300 hover:text-primary">
+              Impact
+            </Link>
+          </div>
+          <div className="flex items-center gap-3">
+            {user ? (
+              <Link to="/dashboard" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary">
+                Profile
+              </Link>
+            ) : (
+              <Link to="/login" className="font-headline text-lg font-bold tracking-tight text-on-surface-variant transition-colors hover:text-primary">
+                Profile
+              </Link>
+            )}
+          </div>
+        </div>
+      </nav>
 
-      {charity ? (
-        <>
-          <article className="rounded-2xl border border-black/10 bg-white/70 p-6">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-(--sage)">
-              {charity.is_featured ? "Featured Charity" : "Charity Profile"}
-            </p>
-            <h1 className="mt-2 text-3xl font-black text-(--ink)">{charity.name}</h1>
-            <p className="mt-2 text-slate-600">{charity.location || "Location not specified"}</p>
-            <p className="mt-4 text-slate-700">{charity.description || "No profile description yet."}</p>
-            {charity.website_url ? (
-              <a
-                href={charity.website_url}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-4 inline-block text-sm font-semibold text-(--ocean)"
-              >
-                Visit official website
-              </a>
-            ) : null}
-          </article>
+      <main className="mx-auto max-w-400 px-6 pb-20 pt-32 md:px-8">
+        {!charity ? <p className="text-sm text-on-surface-variant">Loading charity profile...</p> : null}
+        {error ? <p className="mb-4 text-sm font-semibold text-red-700">{error}</p> : null}
+        {message ? <p className="mb-4 text-sm font-semibold text-emerald-700">{message}</p> : null}
 
-          <article className="rounded-2xl border border-black/10 bg-white/70 p-6">
-            <h2 className="text-xl font-bold text-(--ink)">Independent Donation</h2>
-            <p className="mt-1 text-sm text-slate-600">Not tied to gameplay. Logged in users can donate directly.</p>
+        {charity ? (
+          <>
+            <section className="mb-20 grid grid-cols-1 gap-8 lg:grid-cols-12">
+              <article className="relative overflow-hidden rounded-xl bg-surface-container-lowest p-8 shadow-[0_24px_52px_-32px_rgba(26,28,30,0.4)] lg:col-span-8 md:p-10">
+                <span className="font-label text-xs font-bold uppercase tracking-[0.2em] text-tertiary">
+                  {charity.is_featured ? "Featured Partner" : "Charity Profile"}
+                </span>
 
-            <form onSubmit={donate} className="mt-4 grid gap-3">
-              <input
-                type="number"
-                min="1"
-                step="0.01"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="rounded-xl border border-black/10 px-3 py-2"
-                placeholder="Amount (USD)"
-                required
-              />
-              <textarea
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className="rounded-xl border border-black/10 px-3 py-2"
-                placeholder="Optional note"
-                rows={3}
-              />
-              <button
-                type="submit"
-                disabled={busy}
-                className="rounded-xl bg-(--gold) px-4 py-2 font-semibold text-white disabled:opacity-50"
-              >
-                {busy ? "Saving..." : "Donate now"}
-              </button>
-            </form>
+                <h1 className="mt-4 font-headline text-4xl font-black tracking-tight text-on-surface md:text-5xl">
+                  {charity.name}
+                </h1>
 
-            {message ? <p className="mt-2 text-sm text-emerald-700">{message}</p> : null}
-          </article>
+                <p className="mt-3 text-sm font-semibold text-on-surface-variant">
+                  {charity.location || "Location not specified"}
+                </p>
 
-          <article className="rounded-2xl border border-black/10 bg-white/70 p-6">
-            <h2 className="text-xl font-bold text-(--ink)">Your Recent Donations</h2>
-            <ul className="mt-3 grid gap-2">
-              {donations.length === 0 ? (
-                <li className="text-sm text-slate-600">No donations yet.</li>
-              ) : (
-                donations.map((item) => (
-                  <li key={item.id} className="rounded-xl bg-(--paper) px-4 py-2">
-                    <p className="font-semibold text-slate-900">${(item.amount_cents / 100).toFixed(2)}</p>
-                    <p className="text-xs text-slate-600">{new Date(item.donated_at).toLocaleString()}</p>
-                  </li>
-                ))
-              )}
-            </ul>
-          </article>
-        </>
-      ) : null}
-    </section>
+                <p className="mt-6 max-w-3xl text-lg leading-relaxed text-on-surface-variant">
+                  {charity.description || "No profile description yet."}
+                </p>
+
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <Link
+                    to="/charities"
+                    className="inline-flex items-center gap-2 rounded-xl border border-[rgba(195,197,217,0.6)] px-5 py-3 text-sm font-bold text-on-surface transition-colors hover:border-primary hover:text-primary"
+                  >
+                    <span className="material-symbols-outlined text-base">arrow_back</span>
+                    Back to Directory
+                  </Link>
+
+                  {charity.website_url ? (
+                    <a
+                      href={charity.website_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="gradient-primary inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition-transform hover:scale-[1.01]"
+                    >
+                      Official Website
+                      <span className="material-symbols-outlined text-base">open_in_new</span>
+                    </a>
+                  ) : null}
+                </div>
+              </article>
+
+              <aside className="overflow-hidden rounded-xl bg-primary p-8 text-on-primary lg:col-span-4 md:p-10">
+                <h2 className="font-headline text-2xl font-bold">Impact Snapshot</h2>
+                <p className="mt-2 text-sm text-[rgba(223,227,255,0.94)]">Personal giving linked to this partner.</p>
+
+                <div className="mt-8 space-y-5">
+                  <div className="rounded-xl bg-white/10 p-4">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/75">Recent Total</p>
+                    <p className="mt-1 font-headline text-3xl font-black">
+                      ${(relatedDonations.reduce((sum, item) => sum + Number(item.amount_cents || 0), 0) / 100).toFixed(2)}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-white/10 p-4">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/75">Contribution Status</p>
+                    <p className="mt-1 text-sm font-semibold">{donationCountLabel()}</p>
+                  </div>
+
+                  <Link
+                    to="/charities"
+                    className="block rounded-xl border border-white/30 py-3 text-center font-headline text-sm font-bold transition-colors hover:bg-white/10"
+                  >
+                    Change Partner
+                  </Link>
+                </div>
+              </aside>
+            </section>
+
+            <section className="mb-16 grid grid-cols-1 gap-8 md:grid-cols-12">
+              <article className="rounded-xl bg-surface-container-low p-8 md:col-span-7 md:p-10">
+                <h2 className="font-headline text-3xl font-bold text-on-surface">Independent Donation</h2>
+                <p className="mt-2 text-sm text-on-surface-variant">
+                  Not tied to gameplay. Logged in users can donate directly.
+                </p>
+
+                <form onSubmit={donate} className="mt-8 grid gap-3">
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    className="h-12 rounded-xl border border-[rgba(195,197,217,0.65)] bg-surface-container-lowest px-4 text-sm font-semibold text-on-surface"
+                    placeholder="Amount (USD)"
+                    required
+                  />
+
+                  <textarea
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    className="min-h-30 rounded-xl border border-[rgba(195,197,217,0.65)] bg-surface-container-lowest px-4 py-3 text-sm text-on-surface"
+                    placeholder="Optional note"
+                    rows={3}
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="gradient-primary mt-2 rounded-xl px-5 py-3 font-headline text-base font-bold text-white transition-transform hover:scale-[1.01] disabled:opacity-60"
+                  >
+                    {busy ? "Saving..." : "Donate now"}
+                  </button>
+                </form>
+              </article>
+
+              <article className="rounded-xl bg-surface-container-lowest p-8 shadow-[0_24px_52px_-34px_rgba(26,28,30,0.35)] md:col-span-5 md:p-10">
+                <h2 className="font-headline text-2xl font-bold text-on-surface">Your Recent Donations</h2>
+                <p className="mt-1 text-sm text-on-surface-variant">History for this charity.</p>
+
+                <ul className="mt-6 grid gap-3">
+                  {relatedDonations.length === 0 ? (
+                    <li className="rounded-xl bg-surface-container-low p-4 text-sm text-on-surface-variant">
+                      No donations yet.
+                    </li>
+                  ) : (
+                    relatedDonations.map((item) => (
+                      <li key={item.id} className="rounded-xl bg-surface-container-low p-4">
+                        <p className="font-headline text-xl font-bold text-on-surface">
+                          ${(Number(item.amount_cents || 0) / 100).toFixed(2)}
+                        </p>
+                        <p className="text-xs text-on-surface-variant">{new Date(item.donated_at).toLocaleString()}</p>
+                        {item.note ? <p className="mt-2 text-xs text-on-surface-variant">{item.note}</p> : null}
+                      </li>
+                    ))
+                  )}
+                </ul>
+              </article>
+            </section>
+          </>
+        ) : null}
+      </main>
+
+      <footer className="w-full bg-surface-container-low pb-10 pt-20">
+        <div className="mx-auto flex w-full max-w-400 flex-col items-center gap-4 px-6 text-center md:px-8">
+          <span className="font-headline text-lg font-bold text-on-surface">Editorial Impact</span>
+          <div className="flex flex-wrap justify-center gap-8">
+            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">
+              Privacy Policy
+            </a>
+            <Link className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" to="/#impact">
+              Impact Report
+            </Link>
+            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">
+              Terms of Service
+            </a>
+            <Link className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" to="/charities">
+              Contact
+            </Link>
+          </div>
+          <p className="font-label text-[10px] text-[rgba(67,70,86,0.4)]">© 2026 Editorial Impact. The Philanthropic Curator.</p>
+        </div>
+      </footer>
+    </>
   );
 }

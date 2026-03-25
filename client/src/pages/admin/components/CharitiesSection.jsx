@@ -1,0 +1,221 @@
+import { useMemo } from "react";
+
+function money(value) {
+  return `$${Number(value || 0).toLocaleString()}`;
+}
+
+export default function CharitiesSection({
+  charities,
+  busy,
+  openModal,
+  setOpenModal,
+  draft,
+  setDraft,
+  metrics,
+  setMetrics,
+  onCreateCharity,
+  onToggleCharity,
+}) {
+  const distributedEstimate = useMemo(() => charities.length * 133000, [charities]);
+
+  function updateDraft(key, value) {
+    setDraft((current) => ({ ...current, [key]: value }));
+  }
+
+  function addMetric() {
+    setMetrics((current) => [...current, { name: "", unit: "" }]);
+  }
+
+  function updateMetric(index, key, value) {
+    setMetrics((current) => {
+      const next = [...current];
+      next[index] = { ...next[index], [key]: value };
+      return next;
+    });
+  }
+
+  function removeMetric(index) {
+    setMetrics((current) => current.filter((_, idx) => idx !== index));
+  }
+
+  return (
+    <>
+      <header className="mb-10 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-headline text-5xl font-extrabold tracking-tight">Charity Management</h1>
+          <p className="mt-2 text-on-surface-variant">Curate and oversee platform impact partners.</p>
+        </div>
+        <button type="button" onClick={() => setOpenModal(true)} className="gradient-primary rounded-xl px-6 py-3 text-sm font-bold text-white shadow-lg">
+          Add New Charity
+        </button>
+      </header>
+
+      <section className="mb-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+        <article className="rounded-4xl border border-outline-variant/10 bg-surface-container-low p-8">
+          <p className="text-xs font-bold uppercase tracking-widest text-tertiary">Total Distributed</p>
+          <h3 className="mt-4 font-headline text-5xl font-black">{money(distributedEstimate)}</h3>
+          <p className="mt-3 text-primary font-bold">12% from last month</p>
+        </article>
+
+        <article className="rounded-4xl border border-outline-variant/10 bg-surface-container-lowest p-8">
+          <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Active Partners</p>
+          <h3 className="mt-4 font-headline text-5xl font-black">{charities.filter((item) => item.is_active).length}</h3>
+          <p className="mt-3 text-on-surface-variant">Global philanthropic entities</p>
+        </article>
+
+        <article className="relative overflow-hidden rounded-4xl bg-primary-container p-8 text-white">
+          <p className="text-xs font-bold uppercase tracking-widest text-white/80">Platform Health</p>
+          <h3 className="mt-4 font-headline text-5xl font-black">98.2%</h3>
+          <p className="mt-3 text-white/80">Based on partner verification and activity</p>
+        </article>
+      </section>
+
+      <section>
+        <div className="mb-6 flex items-center justify-between">
+          <h3 className="font-headline text-3xl font-bold">Current Partners</h3>
+          <button type="button" onClick={() => setOpenModal(true)} className="text-sm font-bold text-primary">+ Add New</button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+          {charities.map((charity) => (
+            <article key={charity.id} className="overflow-hidden rounded-4xl border border-outline-variant/10 bg-surface-container-lowest transition-transform hover:-translate-y-1">
+              <div className="relative h-52 overflow-hidden">
+                {charity.image_url ? (
+                  <img className="h-full w-full object-cover" src={charity.image_url} alt={charity.name} />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-surface-container-high text-sm text-on-surface-variant">No image</div>
+                )}
+                <div className="absolute inset-0 bg-linear-to-t from-black/60 via-transparent to-transparent" />
+                <div className="absolute bottom-5 left-5 text-white">
+                  <h4 className="font-headline text-2xl font-bold">{charity.name}</h4>
+                  <p className="text-xs text-white/80">{charity.location || "No location"}</p>
+                </div>
+              </div>
+
+              <div className="p-6">
+                <div className="mb-6 grid grid-cols-3 gap-4">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Featured</p>
+                    <p className="text-xl font-black text-primary">{charity.is_featured ? "Yes" : "No"}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Status</p>
+                    <p className="text-xl font-black text-on-surface">{charity.is_active ? "Active" : "Paused"}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Slug</p>
+                    <p className="text-sm font-black text-on-surface">{charity.slug}</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 border-t border-outline-variant/10 pt-4">
+                  <button type="button" onClick={() => onToggleCharity(charity.id, { isFeatured: !charity.is_featured })} disabled={busy} className="rounded-xl bg-surface-container-low px-4 py-2 text-xs font-bold uppercase">
+                    {charity.is_featured ? "Unfeature" : "Feature"}
+                  </button>
+                  <button type="button" onClick={() => onToggleCharity(charity.id, { isActive: !charity.is_active })} disabled={busy} className="rounded-xl bg-primary px-4 py-2 text-xs font-bold uppercase text-white">
+                    {charity.is_active ? "Deactivate" : "Activate"}
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {openModal ? (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/35">
+          <div className="h-full w-full max-w-xl overflow-y-auto rounded-l-[2.5rem] bg-white p-8">
+            <div className="mb-6 flex items-center justify-between">
+              <h3 className="font-headline text-4xl font-extrabold tracking-tight">Add New Partner</h3>
+              <button type="button" onClick={() => setOpenModal(false)} className="rounded-full bg-surface-container-low p-3">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <form onSubmit={onCreateCharity} className="space-y-6">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-on-surface-variant">Hero Image URL</label>
+                  <input value={draft.imageUrl} onChange={(event) => updateDraft("imageUrl", event.target.value)} className="w-full rounded-xl bg-surface-container-low px-4 py-3" placeholder="https://..." />
+                </div>
+                <div>
+                  <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-on-surface-variant">Website URL</label>
+                  <input value={draft.websiteUrl} onChange={(event) => updateDraft("websiteUrl", event.target.value)} className="w-full rounded-xl bg-surface-container-low px-4 py-3" placeholder="https://..." />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-bold">Charity Name</label>
+                <input required value={draft.name} onChange={(event) => updateDraft("name", event.target.value)} className="w-full rounded-xl bg-surface-container-low px-4 py-3" placeholder="e.g. Clean Water Foundation" />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-bold">Slug</label>
+                <input value={draft.slug} onChange={(event) => updateDraft("slug", event.target.value)} className="w-full rounded-xl bg-surface-container-low px-4 py-3" placeholder="auto if blank" />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-bold">Description</label>
+                <textarea required value={draft.description} onChange={(event) => updateDraft("description", event.target.value)} className="w-full rounded-xl bg-surface-container-low px-4 py-3" rows={4} placeholder="Tell the editorial story of this charity..." />
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-bold">Location</label>
+                  <input value={draft.location} onChange={(event) => updateDraft("location", event.target.value)} className="w-full rounded-xl bg-surface-container-low px-4 py-3" placeholder="London, UK" />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-bold">Platform Allocation (%)</label>
+                  <input value={draft.allocationPercent} onChange={(event) => updateDraft("allocationPercent", event.target.value)} type="number" min="0" max="100" className="w-full rounded-xl bg-surface-container-low px-4 py-3" placeholder="0" />
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-bold">Primary Focus</label>
+                  <select value={draft.primaryFocus} onChange={(event) => updateDraft("primaryFocus", event.target.value)} className="w-full rounded-xl bg-surface-container-low px-4 py-3">
+                    <option value="Education">Education</option>
+                    <option value="Environment">Environment</option>
+                    <option value="Health">Health</option>
+                    <option value="Community">Community</option>
+                  </select>
+                </div>
+                <div className="flex items-end gap-6 pb-2">
+                  <label className="inline-flex items-center gap-2 text-sm font-semibold">
+                    <input type="checkbox" checked={draft.isFeatured} onChange={(event) => updateDraft("isFeatured", event.target.checked)} />
+                    Featured
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-sm font-semibold">
+                    <input type="checkbox" checked={draft.isActive} onChange={(event) => updateDraft("isActive", event.target.checked)} />
+                    Active
+                  </label>
+                </div>
+              </div>
+
+              <div className="space-y-4 rounded-xl bg-surface-container-low p-4">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-headline text-lg font-bold">Impact Metrics</h4>
+                  <button type="button" onClick={addMetric} className="text-sm font-bold text-primary">+ Add Metric</button>
+                </div>
+                {metrics.map((metric, index) => (
+                  <div key={`metric-${index}`} className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
+                    <input value={metric.name} onChange={(event) => updateMetric(index, "name", event.target.value)} className="rounded-lg bg-surface-container-lowest px-3 py-2" placeholder="Metric name" />
+                    <input value={metric.unit} onChange={(event) => updateMetric(index, "unit", event.target.value)} className="rounded-lg bg-surface-container-lowest px-3 py-2" placeholder="Unit" />
+                    <button type="button" onClick={() => removeMetric(index)} className="rounded-lg bg-error/10 px-3 py-2 text-error">
+                      <span className="material-symbols-outlined text-sm">delete</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="sticky bottom-0 flex gap-3 bg-white pt-4">
+                <button type="button" onClick={() => setOpenModal(false)} className="flex-1 rounded-xl border border-outline-variant/40 py-3 font-bold">Discard</button>
+                <button type="submit" disabled={busy} className="gradient-primary flex-2 rounded-xl py-3 font-bold text-white disabled:opacity-50">Publish Partner</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { signOut, useAuth } from "../context/AuthContext";
 
 function navClassName({ isActive }) {
@@ -9,7 +10,21 @@ function navClassName({ isActive }) {
 }
 
 export default function AppLayout() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
+  const location = useLocation();
+
+  if (
+    location.pathname === "/"
+    || location.pathname === "/login"
+    || location.pathname === "/dashboard"
+    || location.pathname === "/draws"
+    || location.pathname === "/charities"
+    || location.pathname === "/profile"
+    || location.pathname.startsWith("/admin")
+    || location.pathname.startsWith("/charities/")
+  ) {
+    return <Outlet />;
+  }
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-6xl px-6 py-8 md:px-10">
@@ -28,9 +43,11 @@ export default function AppLayout() {
           <NavLink to="/charities" className={navClassName}>
             Charities
           </NavLink>
-          <NavLink to="/admin" className={navClassName}>
-            Admin
-          </NavLink>
+          {isAdmin ? (
+            <NavLink to="/admin" className={navClassName}>
+              Admin
+            </NavLink>
+          ) : null}
           {!user ? (
             <NavLink to="/login" className={navClassName}>
               Login
