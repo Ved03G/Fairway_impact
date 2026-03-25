@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import UserTopNav from "../components/UserTopNav";
 import { useAuth } from "../context/AuthContext";
-import { apiGet, apiPost } from "../lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost } from "../lib/api";
 import { assertSupabaseClient } from "../lib/supabase";
 
 export default function DashboardPage() {
@@ -24,6 +24,10 @@ export default function DashboardPage() {
   const [proofFiles, setProofFiles] = useState({});
   const [proofBusyId, setProofBusyId] = useState("");
   const [showAllocationEditor, setShowAllocationEditor] = useState(false);
+  const [editingScoreId, setEditingScoreId] = useState("");
+  const [editScoreValue, setEditScoreValue] = useState("");
+  const [editPlayedAt, setEditPlayedAt] = useState("");
+  const [scoreActionBusyId, setScoreActionBusyId] = useState("");
 
   useEffect(() => {
     const token = session?.access_token;
@@ -155,6 +159,69 @@ export default function DashboardPage() {
       setError(err.message);
     } finally {
       setSavingPreference(false);
+    }
+  }
+
+  function startScoreEdit(item) {
+    setEditingScoreId(item.id);
+    setEditScoreValue(String(item.score || ""));
+    setEditPlayedAt(String(item.playedAt || "").slice(0, 10));
+    setError("");
+  }
+
+  function cancelScoreEdit() {
+    setEditingScoreId("");
+    setEditScoreValue("");
+    setEditPlayedAt("");
+  }
+
+  async function updateScore(scoreId) {
+    if (!session?.access_token) {
+      return;
+    }
+
+    setScoreActionBusyId(scoreId);
+    setError("");
+
+    try {
+      const payload = await apiPatch(`/api/scores/${scoreId}`, session.access_token, {
+        score: Number(editScoreValue),
+        playedAt: editPlayedAt,
+      });
+
+      setScores(payload.items || []);
+      cancelScoreEdit();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setScoreActionBusyId("");
+    }
+  }
+
+  async function deleteScore(scoreId) {
+    if (!session?.access_token) {
+      return;
+    }
+
+    const confirmed = window.confirm("Delete this score entry? This action cannot be undone.");
+    if (!confirmed) {
+      return;
+    }
+
+    setScoreActionBusyId(scoreId);
+    setError("");
+
+    try {
+      const payload = await apiDelete(`/api/scores/${scoreId}`, session.access_token);
+      setScores(payload.items || []);
+
+      if (editingScoreId === scoreId) {
+        cancelScoreEdit();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setScoreActionBusyId("");
     }
   }
 
@@ -415,12 +482,69 @@ export default function DashboardPage() {
                         </p>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p className="font-headline text-2xl font-black text-on-surface">{item.score}</p>
-                      <p className={`font-label text-[10px] font-bold uppercase tracking-widest ${Number(item.score) >= 40 ? "text-tertiary" : "text-[rgba(67,70,86,0.45)]"}`}>
-                        {Number(item.score) >= 40 ? "High Impact" : "Standard"}
-                      </p>
-                    </div>
+                    {editingScoreId === item.id ? (
+                      <div className="flex flex-col items-end gap-2 text-right">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min="1"
+                            max="45"
+                            value={editScoreValue}
+                            onChange={(event) => setEditScoreValue(event.target.value)}
+                            className="h-10 w-24 rounded-lg bg-surface-container-low px-3 text-right text-sm font-bold"
+                          />
+                          <input
+                            type="date"
+                            value={editPlayedAt}
+                            onChange={(event) => setEditPlayedAt(event.target.value)}
+                            className="h-10 rounded-lg bg-surface-container-low px-3 text-xs font-semibold"
+                          />
+                        </div>
+                        <div className="inline-flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => updateScore(item.id)}
+                            disabled={scoreActionBusyId === item.id}
+                            className="rounded-md bg-primary px-3 py-2 text-[10px] font-bold uppercase text-white disabled:opacity-50"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={cancelScoreEdit}
+                            disabled={scoreActionBusyId === item.id}
+                            className="rounded-md bg-surface-container-low px-3 py-2 text-[10px] font-bold uppercase"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-right">
+                        <p className="font-headline text-2xl font-black text-on-surface">{item.score}</p>
+                        <p className={`font-label text-[10px] font-bold uppercase tracking-widest ${Number(item.score) >= 40 ? "text-tertiary" : "text-[rgba(67,70,86,0.45)]"}`}>
+                          {Number(item.score) >= 40 ? "High Impact" : "Standard"}
+                        </p>
+                        <div className="mt-2 inline-flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => startScoreEdit(item)}
+                            disabled={Boolean(scoreActionBusyId)}
+                            className="rounded-md bg-surface-container-low px-3 py-2 text-[10px] font-bold uppercase"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteScore(item.id)}
+                            disabled={scoreActionBusyId === item.id}
+                            className="rounded-md bg-error px-3 py-2 text-[10px] font-bold uppercase text-white disabled:opacity-50"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))
               )}

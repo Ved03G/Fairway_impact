@@ -2,7 +2,7 @@ import { Router } from "express";
 import { env } from "../config/env.js";
 import { getStripeClient, hasStripeConfig } from "../config/stripe.js";
 import { requireAuth } from "../middleware/requireAuth.js";
-import { syncSubscriptionFromStripe } from "../services/subscriptionSync.js";
+import { allocateCharityContributionFromInvoice, syncSubscriptionFromStripe } from "../services/subscriptionSync.js";
 
 const stripeRouter = Router();
 
@@ -139,6 +139,11 @@ stripeRouter.post("/webhook", async (req, res) => {
         break;
       }
       case "invoice.paid":
+        await allocateCharityContributionFromInvoice({
+          invoice: event.data.object,
+          userId: event.data.object?.metadata?.userId,
+        });
+        break;
       case "invoice.payment_failed":
       default:
         break;

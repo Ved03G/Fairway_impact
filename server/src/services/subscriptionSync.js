@@ -13,6 +13,42 @@ function toIsoDate(unixSeconds) {
   return new Date(unixSeconds * 1000).toISOString();
 }
 
+async function resolveUserIdFromSubscriptionState(admin, { userId, stripeCustomerId, stripeSubscriptionId }) {
+  if (userId) {
+    return userId;
+  }
+
+  if (stripeSubscriptionId) {
+    const { data: bySubscription } = await admin
+      .from("subscriptions")
+      .select("user_id")
+      .eq("stripe_subscription_id", stripeSubscriptionId)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (bySubscription?.user_id) {
+      return bySubscription.user_id;
+    }
+  }
+
+  if (stripeCustomerId) {
+    const { data: byCustomer } = await admin
+      .from("subscriptions")
+      .select("user_id")
+      .eq("stripe_customer_id", stripeCustomerId)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (byCustomer?.user_id) {
+      return byCustomer.user_id;
+    }
+  }
+
+  return null;
+}
+
 export async function syncSubscriptionFromStripe({
   userId,
   stripeCustomerId,
@@ -78,4 +114,87 @@ export async function syncSubscriptionFromStripe({
   }
 
   return { synced: true, priceId };
+}
+
+export async function allocateCharityContributionFromInvoice({ invoice, userId }) {
+  const admin = getSupabaseAdminClient();
+
+  if (!admin) {
+    return { allocated: false, reason: "missing-admin-client" };
+  }
+
+  if (!invoice?.id) {
+    return { allocated: false, reason: "missing-invoice" };
+  }
+
+  const paidAmountCents = toCents(Number(invoice.amount_paid ?? 0));
+  if (paidAmountCents <= 0) {
+    return { allocated: false, reason: "non-positive-invoice-amount", invoiceId: invoice.id };
+  }
+
+  const resolvedUserId = await resolveUserIdFromSubscriptionState(admin, {
+    userId,
+    stripeCustomerId: invoice.customer || null,
+    stripeSubscriptionId: invoice.subscription || null,
+  });
+
+  if (!resolvedUserId) {
+    return { allocated: false, reason: "missing-user-id-after-resolution", invoiceId: invoice.id };
+  }
+
+  const { data: preference } = await admin
+    .from("user_charity_preferences")
+    .select("charity_id,contribution_percent")
+    .eq("user_id", resolvedUserId)
+    .maybeSingle();
+
+  if (!preference?.charity_id) {
+    return { allocated: false, reason: "missing-charity-preference", invoiceId: invoice.id, userId: resolvedUserId };
+  }
+
+  const percent = Number(preference.contribution_percent || 0);
+  if (!Number.isFinite(percent) || percent <= 0) {
+    return { allocated: false, reason: "invalid-contribution-percent", invoiceId: invoice.id, userId: resolvedUserId };
+  }
+
+  const amountCents = toCents((paidAmountCents * percent) / 100);
+  if (amountCents <= 0) {
+    return { allocated: false, reason: "rounded-to-zero", invoiceId: invoice.id, userId: resolvedUserId };
+  }
+
+  const invoiceNote = `Stripe invoice allocation: ${invoice.id}`;
+
+  const { data: existing } = await admin
+    .from("independent_donations")
+    .select("id")
+    .eq("user_id", resolvedUserId)
+    .eq("note", invoiceNote)
+    .maybeSingle();
+
+  if (existing?.id) {
+    return { allocated: false, reason: "already-allocated", invoiceId: invoice.id, userId: resolvedUserId };
+  }
+
+  const paidAt = toIsoDate(invoice.status_transitions?.paid_at) || new Date().toISOString();
+
+  const { error } = await admin.from("independent_donations").insert({
+    user_id: resolvedUserId,
+    charity_id: preference.charity_id,
+    amount_cents: amountCents,
+    currency: invoice.currency || "usd",
+    note: invoiceNote,
+    donated_at: paidAt,
+  });
+
+  if (error) {
+    return { allocated: false, reason: error.message, invoiceId: invoice.id, userId: resolvedUserId };
+  }
+
+  return {
+    allocated: true,
+    invoiceId: invoice.id,
+    userId: resolvedUserId,
+    amountCents,
+    contributionPercent: percent,
+  };
 }

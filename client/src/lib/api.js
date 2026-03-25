@@ -55,3 +55,21 @@ export async function apiPatch(path, token, body) {
 
   return payload;
 }
+
+export async function apiDelete(path, token) {
+  const response = await fetch(`${apiBaseUrl}${path}`, {
+    method: "DELETE",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+
+  const payload = await response.json();
+
+  if (!response.ok) {
+    throw new Error(payload?.error || "Request failed");
+  }
+
+  return payload;
+}

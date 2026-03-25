@@ -137,15 +137,15 @@ export default function ProfilePage() {
         </header>
 
         <section className="mb-8 grid gap-4 md:grid-cols-3">
-          <article className="rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+          <article className="panel-polish elevate-soft rounded-xl p-5">
             <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Email</p>
             <p className="mt-2 text-sm font-semibold text-on-surface">{email || "-"}</p>
           </article>
-          <article className="rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+          <article className="panel-polish elevate-soft rounded-xl p-5">
             <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Role</p>
             <p className="mt-2 text-sm font-semibold text-on-surface">{role}</p>
           </article>
-          <article className="rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+          <article className="panel-polish elevate-soft rounded-xl p-5">
             <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Member Since</p>
             <p className="mt-2 text-sm font-semibold text-on-surface">
               {createdAt ? new Date(createdAt).toLocaleDateString() : "-"}
@@ -154,7 +154,7 @@ export default function ProfilePage() {
         </section>
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-          <form onSubmit={saveProfile} className="space-y-5 rounded-2xl bg-surface-container-lowest p-6 shadow-sm">
+          <form onSubmit={saveProfile} className="panel-polish elevate-soft space-y-5 rounded-2xl p-6">
             <h2 className="font-headline text-2xl font-bold">Identity</h2>
 
             <div>
@@ -194,7 +194,7 @@ export default function ProfilePage() {
           </form>
 
           <div className="space-y-8">
-            <form onSubmit={changePassword} className="space-y-5 rounded-2xl bg-surface-container-lowest p-6 shadow-sm">
+            <form onSubmit={changePassword} className="panel-polish elevate-soft space-y-5 rounded-2xl p-6">
               <h2 className="font-headline text-2xl font-bold">Change Password</h2>
               <div>
                 <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-on-surface-variant">New Password</label>
@@ -225,7 +225,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <section className="mt-8 rounded-2xl bg-surface-container-lowest p-6 shadow-sm">
+        <section className="panel-polish elevate-soft mt-8 rounded-2xl p-6">
           <h2 className="font-headline text-2xl font-bold">Subscription</h2>
           <p className="mt-2 text-sm text-on-surface-variant">
             Status: {subscription?.status || "inactive"} | Plan: {subscription?.plan_type || "none"}

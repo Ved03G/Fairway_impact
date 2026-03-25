@@ -284,6 +284,43 @@ export default function AdminPage() {
     }
   }
 
+  async function manageSubscriberSubscription(userId, action, planType) {
+    if (!session?.access_token) {
+      return;
+    }
+
+    if (action === "cancel") {
+      const confirmed = window.confirm("Cancel this subscriber's renewal at period end?");
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    setBusy(true);
+    setError("");
+
+    try {
+      if (action === "cancel") {
+        await apiPost(`/api/admin/subscribers/${userId}/subscription/cancel`, session.access_token, {});
+        setMessage("Subscription set to cancel at period end.");
+      } else if (action === "resume") {
+        await apiPost(`/api/admin/subscribers/${userId}/subscription/resume`, session.access_token, {});
+        setMessage("Subscription renewal resumed.");
+      } else if (action === "switch-plan") {
+        await apiPost(`/api/admin/subscribers/${userId}/subscription/switch-plan`, session.access_token, { planType });
+        setMessage(`Subscription switched to ${planType}.`);
+      } else {
+        throw new Error("Unsupported subscription action");
+      }
+
+      await loadSubscribers();
+    } catch (err) {
+      setError(err.message || "Failed to manage subscription");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function createCharity(event) {
     event.preventDefault();
 
@@ -431,6 +468,7 @@ export default function AdminPage() {
           onApplyFilters={loadSubscribers}
           busy={busy}
           onRoleUpdate={updateSubscriberRole}
+          onManageSubscription={manageSubscriberSubscription}
         />
       ) : null}
 

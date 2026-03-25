@@ -475,21 +475,21 @@ export default function HomePage() {
         <div className="mx-auto flex w-full max-w-400 flex-col items-center gap-8 px-6 md:px-8">
           <div className="font-headline text-xl font-bold text-on-surface">Editorial Impact</div>
           <nav className="flex flex-wrap justify-center gap-8">
-            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">
+            <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" href="#">
               Privacy Policy
             </a>
-            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#impact">
+            <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" href="#impact">
               Impact Report
             </a>
-            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">
+            <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" href="#">
               Terms of Service
             </a>
-            <Link className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" to="/charities">
+            <Link className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" to="/charities">
               Contact
             </Link>
           </nav>
           <div className="mt-10 w-full border-t border-[rgba(195,197,217,0.1)] pt-10 text-center">
-            <p className="font-label text-[10px] uppercase tracking-widest text-[rgba(67,70,86,0.4)]">
+            <p className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant">
               © 2026 Editorial Impact. The Philanthropic Curator.
             </p>
           </div>

@@ -21,7 +21,7 @@ export default function AdminShell({ activeTab, onTabChange, onCreateDraw, child
 
   return (
     <div className="flex h-screen overflow-hidden bg-surface">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto bg-surface-container-low p-6 md:flex">
+      <aside className="panel-polish sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto p-6 md:flex">
         <div className="mb-8">
           <h1 className="font-headline text-xl font-black text-on-surface">Admin Console</h1>
           <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant/70">Management Portal</p>
@@ -60,7 +60,7 @@ export default function AdminShell({ activeTab, onTabChange, onCreateDraw, child
             Create New Draw
           </button>
 
-          <div className="rounded-xl bg-surface-container-high p-3">
+          <div className="rounded-xl bg-white/70 p-3 shadow-sm">
             <p className="text-xs font-bold">{user?.email || "Admin"}</p>
             <p className="text-[10px] text-on-surface-variant">Chief Curator</p>
           </div>
@@ -69,7 +69,7 @@ export default function AdminShell({ activeTab, onTabChange, onCreateDraw, child
             Profile Settings
           </Link>
 
-          <button type="button" onClick={handleAdminLogout} className="w-full rounded-xl bg-[#e40952] px-3 py-2 text-xs font-bold uppercase tracking-widest text-white hover:bg-[#115e59]">
+          <button type="button" onClick={handleAdminLogout} className="w-full rounded-xl bg-[#b91c1c] px-3 py-2 text-xs font-bold uppercase tracking-widest text-white hover:bg-[#991b1b]">
             Logout
           </button>
         </div>

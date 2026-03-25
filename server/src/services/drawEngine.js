@@ -177,70 +177,6 @@ async function fetchLatestScoresForUser(db, userId) {
   return data || [];
 }
 
-async function allocateMonthlyCharityContributions({ db, subscribers, drawMonth }) {
-  if (!subscribers.length) {
-    return { allocationCount: 0, totalAllocatedCents: 0 };
-  }
-
-  const subscriberIds = subscribers.map((item) => item.user_id);
-  const { data: preferences, error: prefError } = await db
-    .from("user_charity_preferences")
-    .select("user_id,charity_id,contribution_percent")
-    .in("user_id", subscriberIds);
-
-  if (prefError) {
-    throw new Error(prefError.message);
-  }
-
-  const prefByUser = new Map();
-  (preferences || []).forEach((pref) => {
-    prefByUser.set(pref.user_id, pref);
-  });
-
-  const donatedAt = `${drawMonth}T00:00:00.000Z`;
-  const allocations = [];
-
-  subscribers.forEach((sub) => {
-    const pref = prefByUser.get(sub.user_id);
-    if (!pref?.charity_id) {
-      return;
-    }
-
-    const contributionPercent = Number(pref.contribution_percent || 0);
-    if (!Number.isFinite(contributionPercent) || contributionPercent <= 0) {
-      return;
-    }
-
-    const amountCents = toCents((Number(sub.amount_cents || 0) * contributionPercent) / 100);
-    if (amountCents <= 0) {
-      return;
-    }
-
-    allocations.push({
-      user_id: sub.user_id,
-      charity_id: pref.charity_id,
-      amount_cents: amountCents,
-      currency: "usd",
-      note: `Auto allocation from ${drawMonth} subscription`,
-      donated_at: donatedAt,
-    });
-  });
-
-  if (!allocations.length) {
-    return { allocationCount: 0, totalAllocatedCents: 0 };
-  }
-
-  const { error: allocationError } = await db.from("independent_donations").insert(allocations);
-  if (allocationError) {
-    throw new Error(allocationError.message);
-  }
-
-  return {
-    allocationCount: allocations.length,
-    totalAllocatedCents: allocations.reduce((sum, item) => sum + Number(item.amount_cents || 0), 0),
-  };
-}
-
 async function buildDrawContext(db, drawNumbers) {
   const subscribers = await fetchActiveSubscriberBase(db);
 
@@ -431,10 +367,6 @@ export async function runDraw({ db, mode, monthValue, createdBy, persist }) {
     }
   }
 
-  const charityAllocation = persist
-    ? await allocateMonthlyCharityContributions({ db, subscribers: context.subscribers, drawMonth })
-    : { allocationCount: 0, totalAllocatedCents: 0 };
-
   return {
     draw: drawRow,
     summary: {
@@ -456,7 +388,6 @@ export async function runDraw({ db, mode, monthValue, createdBy, persist }) {
         match4Each: buckets.tier4Each,
         match3Each: buckets.tier3Each,
       },
-      charityAllocation,
     },
   };
 }

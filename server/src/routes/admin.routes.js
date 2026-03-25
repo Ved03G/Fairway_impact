@@ -1,7 +1,10 @@
 import { Router } from "express";
+import { env } from "../config/env.js";
 import { getSupabaseAdminClient, getSupabaseClient } from "../config/supabase.js";
+import { getStripeClient } from "../config/stripe.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { syncSubscriptionFromStripe } from "../services/subscriptionSync.js";
 
 const adminRouter = Router();
 
@@ -34,6 +37,22 @@ function toSlug(value) {
     .replace(/-+/g, "-");
 }
 
+async function getUserSubscription(db, userId) {
+  const { data, error } = await db
+    .from("subscriptions")
+    .select("*")
+    .eq("user_id", userId)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    return { subscription: null, error: error.message };
+  }
+
+  return { subscription: data || null, error: null };
+}
+
 adminRouter.get("/subscribers", requireAuth, requireAdmin, async (req, res) => {
   const db = getDbClient();
 
@@ -49,7 +68,7 @@ adminRouter.get("/subscribers", requireAuth, requireAdmin, async (req, res) => {
     db.from("profiles").select("id,full_name,role,created_at,updated_at").order("created_at", { ascending: false }).limit(500),
     db
       .from("subscriptions")
-      .select("user_id,plan_type,status,amount_cents,current_period_end,updated_at")
+      .select("user_id,plan_type,status,amount_cents,current_period_end,cancel_at_period_end,stripe_customer_id,stripe_subscription_id,updated_at")
       .order("updated_at", { ascending: false })
       .limit(2000),
   ]);
@@ -114,6 +133,144 @@ adminRouter.patch("/subscribers/:userId", requireAuth, requireAdmin, async (req,
   }
 
   return res.status(200).json({ message: "Subscriber role updated", profile: data });
+});
+
+adminRouter.post("/subscribers/:userId/subscription/cancel", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const db = getDbClient();
+    const stripe = getStripeClient();
+
+    if (!db || !stripe) {
+      return res.status(500).json({ error: "Subscription services are not configured" });
+    }
+
+    const { subscription, error: subscriptionError } = await getUserSubscription(db, req.params.userId);
+
+    if (subscriptionError) {
+      return res.status(500).json({ error: subscriptionError });
+    }
+
+    if (!subscription?.stripe_subscription_id) {
+      return res.status(404).json({ error: "No Stripe subscription found for this user" });
+    }
+
+    const updated = await stripe.subscriptions.update(subscription.stripe_subscription_id, {
+      cancel_at_period_end: true,
+    });
+
+    await syncSubscriptionFromStripe({
+      userId: req.params.userId,
+      stripeCustomerId: updated.customer,
+      stripeSubscription: updated,
+      fallbackPlanType: subscription.plan_type,
+    });
+
+    return res.status(200).json({
+      message: "Subscription set to cancel at period end",
+      cancelAtPeriodEnd: true,
+    });
+  } catch (error) {
+    return res.status(500).json({ error: error.message || "Failed to cancel subscription" });
+  }
+});
+
+adminRouter.post("/subscribers/:userId/subscription/resume", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const db = getDbClient();
+    const stripe = getStripeClient();
+
+    if (!db || !stripe) {
+      return res.status(500).json({ error: "Subscription services are not configured" });
+    }
+
+    const { subscription, error: subscriptionError } = await getUserSubscription(db, req.params.userId);
+
+    if (subscriptionError) {
+      return res.status(500).json({ error: subscriptionError });
+    }
+
+    if (!subscription?.stripe_subscription_id) {
+      return res.status(404).json({ error: "No Stripe subscription found for this user" });
+    }
+
+    const updated = await stripe.subscriptions.update(subscription.stripe_subscription_id, {
+      cancel_at_period_end: false,
+    });
+
+    await syncSubscriptionFromStripe({
+      userId: req.params.userId,
+      stripeCustomerId: updated.customer,
+      stripeSubscription: updated,
+      fallbackPlanType: subscription.plan_type,
+    });
+
+    return res.status(200).json({
+      message: "Subscription renewal resumed",
+      cancelAtPeriodEnd: false,
+    });
+  } catch (error) {
+    return res.status(500).json({ error: error.message || "Failed to resume subscription" });
+  }
+});
+
+adminRouter.post("/subscribers/:userId/subscription/switch-plan", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const db = getDbClient();
+    const stripe = getStripeClient();
+
+    if (!db || !stripe) {
+      return res.status(500).json({ error: "Subscription services are not configured" });
+    }
+
+    const planType = String(req.body?.planType || "").trim().toLowerCase();
+
+    if (!["monthly", "yearly"].includes(planType)) {
+      return res.status(400).json({ error: "planType must be monthly or yearly" });
+    }
+
+    const targetPriceId = planType === "yearly" ? env.stripePriceYearly : env.stripePriceMonthly;
+
+    if (!targetPriceId) {
+      return res.status(500).json({ error: `Missing Stripe price for ${planType}` });
+    }
+
+    const { subscription, error: subscriptionError } = await getUserSubscription(db, req.params.userId);
+
+    if (subscriptionError) {
+      return res.status(500).json({ error: subscriptionError });
+    }
+
+    if (!subscription?.stripe_subscription_id) {
+      return res.status(404).json({ error: "No Stripe subscription found for this user" });
+    }
+
+    const current = await stripe.subscriptions.retrieve(subscription.stripe_subscription_id);
+    const subscriptionItemId = current?.items?.data?.[0]?.id;
+
+    if (!subscriptionItemId) {
+      return res.status(500).json({ error: "Unable to resolve Stripe subscription item" });
+    }
+
+    const updated = await stripe.subscriptions.update(subscription.stripe_subscription_id, {
+      items: [{ id: subscriptionItemId, price: targetPriceId }],
+      cancel_at_period_end: false,
+      proration_behavior: "create_prorations",
+    });
+
+    await syncSubscriptionFromStripe({
+      userId: req.params.userId,
+      stripeCustomerId: updated.customer,
+      stripeSubscription: updated,
+      fallbackPlanType: planType,
+    });
+
+    return res.status(200).json({
+      message: `Subscription switched to ${planType}`,
+      planType,
+    });
+  } catch (error) {
+    return res.status(500).json({ error: error.message || "Failed to switch plan" });
+  }
 });
 
 adminRouter.get("/charities", requireAuth, requireAdmin, async (_req, res) => {

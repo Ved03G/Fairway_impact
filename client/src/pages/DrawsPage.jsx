@@ -323,8 +323,8 @@ export default function DrawsPage() {
     <>
       <UserTopNav active="draws" />
 
-      <main className="mx-auto max-w-400 space-y-20 px-6 pb-20 pt-32 md:px-8">
-        <section className="relative overflow-hidden py-16">
+      <main className="mx-auto max-w-400 space-y-16 px-6 pb-20 pt-30 md:space-y-20 md:px-8 md:pt-32">
+        <section className="relative overflow-hidden py-12 md:py-16">
           <div className="absolute inset-0 z-0 opacity-20">
             <img
               className="h-full w-full object-cover grayscale"
@@ -338,7 +338,7 @@ export default function DrawsPage() {
             <span className="mb-4 font-label text-xs font-bold uppercase tracking-[0.2em] text-tertiary">
               Upcoming Monthly Impact Draw
             </span>
-            <h1 className="mb-8 font-headline text-6xl font-black tracking-tight text-on-surface md:text-8xl">
+            <h1 className="mb-8 font-headline text-5xl font-black tracking-tight text-on-surface md:text-8xl">
               The Curated <span className="text-primary">Major</span>
             </h1>
 
@@ -349,7 +349,7 @@ export default function DrawsPage() {
                 { label: "Mins", value: countdown.mins },
               ].map((item, index) => (
                 <div key={item.label} className="flex items-center gap-4 md:gap-8">
-                  <div className="flex flex-col items-center rounded-4xl bg-surface-container-lowest px-6 py-8 shadow-xl shadow-black/5 md:px-10 md:py-10">
+                  <div className="flex flex-col items-center rounded-3xl bg-surface-container-lowest px-5 py-6 shadow-xl shadow-black/5 md:rounded-4xl md:px-10 md:py-10">
                     <span className="font-headline text-5xl font-black text-primary md:text-7xl">{item.value}</span>
                     <span className="mt-2 font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant">{item.label}</span>
                   </div>
@@ -361,7 +361,7 @@ export default function DrawsPage() {
             <button
               type="button"
               onClick={enterDraw}
-              className="gradient-primary rounded-xl px-12 py-5 font-body text-lg font-bold text-white shadow-2xl shadow-[rgba(0,62,199,0.3)] transition-transform hover:scale-105 active:scale-95"
+              className="gradient-primary rounded-xl px-10 py-4 font-body text-lg font-bold text-white shadow-2xl shadow-[rgba(0,62,199,0.3)] transition-transform duration-300 hover:scale-[1.03] active:scale-95 md:px-12 md:py-5"
             >
               Enter This Draw
             </button>
@@ -371,18 +371,18 @@ export default function DrawsPage() {
         <section>
           <div className="mb-10 flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div>
-              <h2 className="font-headline text-4xl font-extrabold tracking-tight">Reward Tiers</h2>
+              <h2 className="font-headline text-3xl font-extrabold tracking-tight md:text-4xl">Reward Tiers</h2>
               <p className="mt-2 text-on-surface-variant">Transparency in every swing. Current pool status.</p>
             </div>
             <div className="text-right">
               <span className="block font-label text-sm font-bold uppercase tracking-widest text-tertiary">Total Impact Pool</span>
-              <span className="font-headline text-4xl font-black text-on-surface">{formatMoney(totalImpactPoolCents)}</span>
+              <span className="font-headline text-3xl font-black text-on-surface md:text-4xl">{formatMoney(totalImpactPoolCents)}</span>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
             {tiers.map((tier, index) => (
-              <article key={tier.id} className="rounded-4xl border border-white bg-surface-container-lowest p-8 shadow-xl shadow-black/5 transition-transform hover:-translate-y-2">
+              <article key={tier.id} className="rounded-3xl border border-white bg-surface-container-lowest p-6 shadow-xl shadow-black/5 transition-transform md:rounded-4xl md:p-8 md:hover:-translate-y-2">
                 <div className="flex items-start justify-between">
                   <span className={`font-label text-xs font-bold uppercase tracking-[0.2em] ${index === 0 ? "text-primary" : "text-on-surface-variant"}`}>
                     {tier.label}
@@ -406,7 +406,7 @@ export default function DrawsPage() {
         </section>
 
         <section className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <article className="relative flex flex-col justify-between overflow-hidden rounded-4xl bg-primary p-10 text-white lg:col-span-4">
+          <article className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-primary p-8 text-white lg:col-span-4 md:rounded-4xl md:p-10">
             <div className="absolute -bottom-20 -right-20 opacity-10">
               <span className="material-symbols-outlined text-[240px]" style={{ fontVariationSettings: '"FILL" 1' }}>
                 calculate
@@ -429,13 +429,13 @@ export default function DrawsPage() {
                 </div>
               </div>
             </div>
-            <a className="relative z-10 mt-10 inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest transition-all hover:gap-4" href="#">
+            <a className="relative z-10 mt-10 inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest transition-all duration-300 hover:gap-4" href="#">
               View Whitepaper
               <span className="material-symbols-outlined">arrow_right_alt</span>
             </a>
           </article>
 
-          <article className="rounded-4xl bg-surface-container-low p-8 lg:col-span-8 md:p-10">
+          <article className="rounded-3xl bg-surface-container-low p-6 lg:col-span-8 md:rounded-4xl md:p-10">
             <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <h2 className="font-headline text-3xl font-extrabold tracking-tight">Archive</h2>
               <div className="relative">
@@ -452,14 +452,14 @@ export default function DrawsPage() {
 
             <div className="space-y-4">
               {filteredArchiveRows.map((row) => (
-                <div key={row.id} className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-surface-container-lowest p-5 transition-shadow hover:shadow-lg">
+                <div key={row.id} className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-surface-container-lowest p-5 transition-shadow duration-300 hover:shadow-lg">
                   <div className="flex items-center gap-5">
                     <div className="flex h-16 w-16 flex-col items-center justify-center rounded-xl bg-surface-container-low">
                       <span className="font-headline text-lg font-bold leading-none">{row.day}</span>
                       <span className="font-label text-[10px] font-bold uppercase text-on-surface-variant">{row.month}</span>
                     </div>
                     <div>
-                      <span className="font-label text-xs font-bold uppercase text-primary">Draw #{row.drawNumber}</span>
+                      <span className="font-label text-[10px] font-bold uppercase tracking-widest text-primary">Draw #{row.drawNumber}</span>
                       <div className="mt-1 flex gap-2">
                         {row.numbers.slice(0, 5).map((number, idx) => (
                           <span key={`${row.id}-${idx}`} className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-headline font-bold text-white">
@@ -495,9 +495,9 @@ export default function DrawsPage() {
             </a>
           </div>
 
-          <div className="grid grid-cols-2 gap-6 md:grid-cols-4 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6 lg:grid-cols-5">
             {winnersWall.map((winner, index) => (
-              <article key={winner.id} className="group relative aspect-4/5 overflow-hidden rounded-3xl shadow-lg transition-transform hover:scale-[1.02]">
+              <article key={winner.id} className="group relative aspect-4/5 overflow-hidden rounded-3xl shadow-lg transition-transform duration-500 hover:scale-[1.015]">
                 <img
                   alt={winner.name}
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
@@ -509,14 +509,14 @@ export default function DrawsPage() {
                     {winner.tier >= 5 ? "Major Winner" : `Tier 0${winner.tier} Winner`}
                   </span>
                   <h4 className="font-headline text-lg font-bold">{winner.name}</h4>
-                  <p className="text-[10px] opacity-70">{winner.location}</p>
+                  <p className="text-[10px] text-white/80">{winner.location}</p>
                 </div>
               </article>
             ))}
           </div>
         </section>
 
-        <section id="proof-upload" className="space-y-4 rounded-4xl bg-surface-container-low p-8 md:p-10">
+        <section id="proof-upload" className="space-y-4 rounded-3xl bg-surface-container-low p-6 md:rounded-4xl md:p-10">
           <h3 className="font-headline text-2xl font-bold">My Proof Uploads</h3>
           {(uploadableWins || []).length === 0 ? (
             <p className="text-sm text-on-surface-variant">No pending wins require proof upload right now.</p>
@@ -563,18 +563,18 @@ export default function DrawsPage() {
       <footer className="w-full bg-surface-container-low pb-10 pt-20">
         <div className="mx-auto flex w-full max-w-400 flex-col items-center gap-4 px-6 text-center md:px-8">
           <span className="font-headline text-lg font-bold text-on-surface">Editorial Impact</span>
-          <p className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)]">© 2026 Editorial Impact. The Philanthropic Curator.</p>
+          <p className="font-label text-xs uppercase tracking-wide text-on-surface-variant">© 2026 Editorial Impact. The Philanthropic Curator.</p>
           <div className="flex flex-wrap justify-center gap-8">
-            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">
+            <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" href="#">
               Privacy Policy
             </a>
-            <Link className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" to="/#impact">
+            <Link className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" to="/#impact">
               Impact Report
             </Link>
-            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">
+            <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" href="#">
               Terms of Service
             </a>
-            <Link className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" to="/charities">
+            <Link className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" to="/charities">
               Contact
             </Link>
           </div>

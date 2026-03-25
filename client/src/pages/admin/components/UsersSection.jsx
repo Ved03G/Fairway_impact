@@ -31,6 +31,7 @@ export default function UsersSection({
   onApplyFilters,
   busy,
   onRoleUpdate,
+  onManageSubscription,
 }) {
   return (
     <>
@@ -130,6 +131,8 @@ export default function UsersSection({
                 subscribers.map((item) => {
                   const tier = tierLabel(item.subscription);
                   const status = statusLabel(item.subscription);
+                  const hasStripeSubscription = Boolean(item.subscription?.status && item.subscription.status !== "none");
+                  const cancelAtPeriodEnd = Boolean(item.subscription?.cancel_at_period_end);
 
                   return (
                     <tr key={item.id} className="hover:bg-surface-container-low/40">
@@ -151,9 +154,44 @@ export default function UsersSection({
                         </div>
                       </td>
                       <td className="px-6 py-5 text-right">
-                        <div className="inline-flex gap-2">
+                        <div className="inline-flex flex-wrap justify-end gap-2">
                           <button type="button" onClick={() => onRoleUpdate(item.id, "subscriber")} disabled={busy} className="rounded-lg bg-surface-container-low px-3 py-2 text-[10px] font-bold uppercase">Set Subscriber</button>
                           <button type="button" onClick={() => onRoleUpdate(item.id, "admin")} disabled={busy} className="rounded-lg bg-primary px-3 py-2 text-[10px] font-bold uppercase text-white">Set Admin</button>
+                          {cancelAtPeriodEnd ? (
+                            <button
+                              type="button"
+                              onClick={() => onManageSubscription(item.id, "resume")}
+                              disabled={busy || !hasStripeSubscription}
+                              className="rounded-lg bg-emerald-700 px-3 py-2 text-[10px] font-bold uppercase text-white disabled:opacity-50"
+                            >
+                              Resume Renewal
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onManageSubscription(item.id, "cancel")}
+                              disabled={busy || !hasStripeSubscription}
+                              className="rounded-lg bg-error px-3 py-2 text-[10px] font-bold uppercase text-white disabled:opacity-50"
+                            >
+                              Cancel Renewal
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onManageSubscription(item.id, "switch-plan", "monthly")}
+                            disabled={busy || !hasStripeSubscription || item.subscription?.plan_type === "monthly"}
+                            className="rounded-lg bg-surface-container-low px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-50"
+                          >
+                            Set Monthly
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onManageSubscription(item.id, "switch-plan", "yearly")}
+                            disabled={busy || !hasStripeSubscription || item.subscription?.plan_type === "yearly"}
+                            className="rounded-lg bg-surface-container-low px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-50"
+                          >
+                            Set Yearly
+                          </button>
                         </div>
                       </td>
                     </tr>

@@ -329,19 +329,19 @@ export default function CharitiesPage() {
     <>
       <UserTopNav active="charity" />
 
-      <main className="mx-auto max-w-400 px-6 pb-20 pt-32 md:px-8">
-        <header className="mb-20">
+      <main className="mx-auto max-w-400 px-6 pb-20 pt-28 md:px-8 md:pt-32">
+        <header className="mb-14 md:mb-20">
           <div className="max-w-3xl">
-            <h1 className="font-headline text-5xl font-extrabold tracking-tight text-on-surface md:text-6xl">
+            <h1 className="font-headline text-4xl font-extrabold tracking-tight text-on-surface md:text-6xl">
               Choose Your <span className="text-primary italic">Legacy</span>
             </h1>
-            <p className="mt-6 max-w-2xl text-xl leading-relaxed text-on-surface-variant">
+            <p className="mt-5 max-w-2xl text-base leading-relaxed text-on-surface-variant md:mt-6 md:text-xl">
               We curate the world&apos;s most effective philanthropic organizations. Your game fuels their mission.
               Explore our directory and find the cause that moves you.
             </p>
           </div>
 
-          <form onSubmit={submitSearch} className="mt-12 rounded-full bg-surface-container-low p-2 shadow-[0_24px_48px_-20px_rgba(26,28,30,0.18)]">
+          <form onSubmit={submitSearch} className="mt-10 rounded-3xl bg-surface-container-low p-2 shadow-[0_24px_48px_-20px_rgba(26,28,30,0.18)] md:mt-12 md:rounded-full">
             <div className="flex flex-col gap-2 md:flex-row md:items-center">
               <div className="flex flex-1 items-center gap-3 px-4 md:px-6">
                 <span className="material-symbols-outlined text-on-surface-variant">search</span>
@@ -362,7 +362,7 @@ export default function CharitiesPage() {
                       key={cause}
                       type="button"
                       onClick={() => setSelectedCause(cause)}
-                      className={`rounded-full px-5 py-3 text-sm font-semibold transition-colors ${
+                      className={`rounded-full px-4 py-2.5 text-xs font-semibold transition-colors md:px-5 md:py-3 md:text-sm ${
                         active ? "bg-surface-container-lowest text-on-surface" : "text-on-surface-variant hover:bg-surface-container-high"
                       }`}
                     >
@@ -373,7 +373,7 @@ export default function CharitiesPage() {
 
                 <button
                   type="submit"
-                  className="rounded-full border border-primary px-5 py-3 text-sm font-bold text-primary transition-colors hover:bg-[rgba(0,62,199,0.08)]"
+                  className="rounded-full border border-primary px-4 py-2.5 text-xs font-bold text-primary transition-colors hover:bg-[rgba(0,62,199,0.08)] md:px-5 md:py-3 md:text-sm"
                 >
                   Search
                 </button>
@@ -382,12 +382,12 @@ export default function CharitiesPage() {
           </form>
         </header>
 
-        <section className="mb-24 grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="relative overflow-hidden rounded-xl bg-surface-container-lowest p-8 shadow-[0_24px_52px_-32px_rgba(26,28,30,0.4)] lg:col-span-7 md:p-10">
+        <section className="mb-20 grid grid-cols-1 gap-6 lg:mb-24 lg:grid-cols-12 lg:gap-8">
+          <div className="relative overflow-hidden rounded-xl bg-surface-container-lowest p-6 shadow-[0_24px_52px_-32px_rgba(26,28,30,0.4)] lg:col-span-7 md:p-10">
             <div className="relative z-10 space-y-5">
               <span className="font-label text-xs font-bold uppercase tracking-[0.2em] text-tertiary">Current Selection</span>
-              <h2 className="font-headline text-3xl font-bold md:text-4xl">{currentCharity?.name || "Select a Charity"}</h2>
-              <p className="max-w-lg text-base leading-relaxed text-on-surface-variant">
+              <h2 className="font-headline text-2xl font-bold md:text-4xl">{currentCharity?.name || "Select a Charity"}</h2>
+              <p className="max-w-lg text-sm leading-relaxed text-on-surface-variant md:text-base">
                 {currentCharity?.description || "Pick an organization and tune your impact allocation from 10% to 100%."}
               </p>
             </div>
@@ -395,7 +395,7 @@ export default function CharitiesPage() {
             <div className="relative z-10 mt-10 space-y-4">
               <div className="flex items-end justify-between">
                 <span className="font-label text-sm font-semibold text-on-surface-variant">Impact Allocation</span>
-                <span className="font-headline text-4xl font-black text-primary">{normalizedContribution}%</span>
+                <span className="font-headline text-3xl font-black text-primary md:text-4xl">{normalizedContribution}%</span>
               </div>
               <div className="h-3 w-full overflow-hidden rounded-full bg-surface-container-high">
                 <div className="gradient-primary h-full rounded-full" style={{ width: `${normalizedContribution}%` }} />
@@ -411,9 +411,9 @@ export default function CharitiesPage() {
             </div>
           </div>
 
-          <div className="rounded-xl bg-primary p-8 text-on-primary lg:col-span-5 md:p-10">
-            <h3 className="font-headline text-3xl font-bold">Adjust Your Impact</h3>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-[rgba(223,227,255,0.95)]">
+          <div className="rounded-xl bg-primary p-6 text-on-primary lg:col-span-5 md:p-10">
+            <h3 className="font-headline text-2xl font-bold md:text-3xl">Adjust Your Impact</h3>
+            <p className="mt-3 max-w-md text-xs leading-relaxed text-[rgba(223,227,255,0.95)] md:text-sm">
               Modify your contribution percentage to direct more fuel towards your chosen partner.
             </p>
 
@@ -447,7 +447,7 @@ export default function CharitiesPage() {
               <button
                 type="submit"
                 disabled={savingPreference || charities.length === 0}
-                className="w-full rounded-xl bg-white py-4 font-headline text-lg font-bold text-primary transition-all hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-60"
+                className="w-full rounded-xl bg-white py-3.5 font-headline text-base font-bold text-primary transition-all hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-60 md:py-4 md:text-lg"
               >
                 {savingPreference ? "Saving..." : "Update Percentage"}
               </button>
@@ -459,14 +459,14 @@ export default function CharitiesPage() {
                 event.preventDefault();
                 document.getElementById("directory")?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
-              className="mt-3 block w-full rounded-xl border border-[rgba(255,255,255,0.2)] py-4 text-center font-headline text-lg font-bold text-on-primary transition-colors hover:bg-white/10"
+              className="mt-3 block w-full rounded-xl border border-[rgba(255,255,255,0.2)] py-3.5 text-center font-headline text-base font-bold text-on-primary transition-colors hover:bg-white/10 md:py-4 md:text-lg"
             >
               Change Partner
             </Link>
           </div>
         </section>
 
-        <section className="mb-24">
+        <section className="mb-20 md:mb-24">
           <div className="mb-10 flex items-center gap-4">
             <h2 className="font-headline text-4xl font-bold text-on-surface">Featured Partners</h2>
             <div className="hidden h-px flex-1 bg-[rgba(195,197,217,0.45)] md:block" />
@@ -532,7 +532,7 @@ export default function CharitiesPage() {
           </div>
         </section>
 
-        <section className="rounded-xl bg-surface-container-low p-8 md:p-12" id="directory">
+        <section className="rounded-xl bg-surface-container-low p-6 md:p-12" id="directory">
           <div className="mb-12 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
               <span className="font-label text-xs font-bold uppercase tracking-[0.2em] text-tertiary">Directory</span>
@@ -560,7 +560,7 @@ export default function CharitiesPage() {
               const isSelected = charity.id === selectedCharityId;
 
               return (
-                <article key={charity.id} className="group flex flex-col gap-6 rounded-xl bg-surface-container-lowest p-5 transition-colors hover:bg-white md:flex-row md:items-center md:gap-8 md:p-6">
+                <article key={charity.id} className="group flex flex-col gap-5 rounded-xl bg-surface-container-lowest p-4 transition-colors hover:bg-white md:flex-row md:items-center md:gap-8 md:p-6">
                   <div className="h-16 w-16 overflow-hidden rounded-full bg-[rgba(0,62,199,0.1)]">
                     {charity.image_url ? (
                       <img className="h-full w-full object-cover" src={charity.image_url} alt={charity.name} />
@@ -635,20 +635,20 @@ export default function CharitiesPage() {
         <div className="mx-auto flex w-full max-w-400 flex-col items-center gap-4 px-6 text-center md:px-8">
           <span className="font-headline text-lg font-bold text-on-surface">Editorial Impact</span>
           <div className="flex flex-wrap justify-center gap-8">
-            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">
+            <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" href="#">
               Privacy Policy
             </a>
-            <Link className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" to="/#impact">
+            <Link className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" to="/#impact">
               Impact Report
             </Link>
-            <a className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" href="#">
+            <a className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" href="#">
               Terms of Service
             </a>
-            <Link className="font-label text-xs uppercase tracking-wide text-[rgba(67,70,86,0.6)] transition-colors hover:text-on-surface" to="/charities">
+            <Link className="font-label text-xs uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface" to="/charities">
               Contact
             </Link>
           </div>
-          <p className="font-label text-[10px] text-[rgba(67,70,86,0.4)]">© 2026 Editorial Impact. The Philanthropic Curator.</p>
+          <p className="font-label text-[10px] text-on-surface-variant">© 2026 Editorial Impact. The Philanthropic Curator.</p>
         </div>
       </footer>
     </>
