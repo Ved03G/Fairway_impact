@@ -162,6 +162,7 @@ export async function syncSubscriptionFromStripe({
 
   const payload = {
     user_id: resolvedUserId,
+    source: "stripe",
     stripe_customer_id: stripeCustomerId || null,
     stripe_subscription_id: stripeSubscription?.id || null,
     plan_type: inferredPlanType,
@@ -175,9 +176,20 @@ export async function syncSubscriptionFromStripe({
     updated_at: new Date().toISOString(),
   };
 
-  const { error } = await admin
+  let { error } = await admin
     .from("subscriptions")
     .upsert(payload, { onConflict: "stripe_subscription_id" });
+
+  if (error && String(error.message || "").toLowerCase().includes("source")) {
+    const legacyPayload = { ...payload };
+    delete legacyPayload.source;
+
+    const retry = await admin
+      .from("subscriptions")
+      .upsert(legacyPayload, { onConflict: "stripe_subscription_id" });
+
+    error = retry.error;
+  }
 
   if (error) {
     return { synced: false, reason: error.message, priceId };

@@ -29,6 +29,20 @@ function hasActiveSubscriptionAccess(subscription) {
   return end.getTime() > Date.now();
 }
 
+function normalizeSubscriptionSource(subscription) {
+  const raw = String(subscription?.source || "").toLowerCase();
+
+  if (raw === "seed" || raw === "stripe") {
+    return raw;
+  }
+
+  if (subscription?.stripe_subscription_id || subscription?.stripe_customer_id) {
+    return "stripe";
+  }
+
+  return "seed";
+}
+
 export default function DashboardPage() {
   const { session, user } = useAuth();
   const [profile, setProfile] = useState(null);
@@ -186,6 +200,30 @@ export default function DashboardPage() {
     } catch (err) {
       setError(err.message);
     } finally {
+      setSubscriptionBusy(false);
+    }
+  }
+
+  async function startStripeCheckout(planType) {
+    if (!session?.access_token) {
+      return;
+    }
+
+    setSubscriptionBusy(true);
+    setError("");
+
+    try {
+      const payload = await apiPost("/api/stripe/checkout-session", session.access_token, {
+        planType,
+      });
+
+      if (!payload.checkoutUrl) {
+        throw new Error("Checkout URL missing");
+      }
+
+      window.location.href = payload.checkoutUrl;
+    } catch (err) {
+      setError(err.message);
       setSubscriptionBusy(false);
     }
   }
@@ -440,6 +478,8 @@ export default function DashboardPage() {
   const latestPublishedNumbers = Array.isArray(drawSummary?.latestPublished?.drawn_numbers)
     ? drawSummary.latestPublished.drawn_numbers
     : [];
+  const subscriptionSource = normalizeSubscriptionSource(subscription);
+  const isDemoSubscription = subscriptionSource === "seed";
   const latestPublishedEntry = (drawSummary?.entries || []).find((entry) => entry?.draws?.status === "published");
   const latestPublishedMatchCount = Number(latestPublishedEntry?.matched_count || 0);
 
@@ -536,20 +576,33 @@ export default function DashboardPage() {
               Subscription {subscriptionStatus}. Renew or reactivate to submit and edit scores.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Link
-                to="/#subscriptions"
-                className="rounded-lg bg-red-700 px-3 py-2 text-xs font-bold uppercase tracking-widest text-white hover:bg-red-800"
-              >
-                Renew Now
-              </Link>
-              <button
-                type="button"
-                onClick={openBillingPortal}
-                disabled={subscriptionBusy || !subscription?.stripe_customer_id}
-                className="rounded-lg bg-white px-3 py-2 text-xs font-bold uppercase tracking-widest text-red-800 disabled:opacity-50"
-              >
-                Manage Billing
-              </button>
+              {isDemoSubscription ? (
+                <button
+                  type="button"
+                  onClick={() => startStripeCheckout(subscription?.plan_type === "yearly" ? "yearly" : "monthly")}
+                  disabled={subscriptionBusy}
+                  className="rounded-lg bg-red-700 px-3 py-2 text-xs font-bold uppercase tracking-widest text-white hover:bg-red-800 disabled:opacity-50"
+                >
+                  Upgrade to Real Subscription
+                </button>
+              ) : (
+                <>
+                  <Link
+                    to="/#subscriptions"
+                    className="rounded-lg bg-red-700 px-3 py-2 text-xs font-bold uppercase tracking-widest text-white hover:bg-red-800"
+                  >
+                    Renew Now
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={openBillingPortal}
+                    disabled={subscriptionBusy || !subscription?.stripe_customer_id}
+                    className="rounded-lg bg-white px-3 py-2 text-xs font-bold uppercase tracking-widest text-red-800 disabled:opacity-50"
+                  >
+                    Manage Billing
+                  </button>
+                </>
+              )}
             </div>
           </div>
         ) : null}
@@ -565,7 +618,10 @@ export default function DashboardPage() {
               </div>
 
               <div className="space-y-1">
-                <h3 className="font-headline text-3xl font-bold tracking-tight">{subscription?.plan_type === "yearly" ? "Impact Yearly" : "Impact Monthly"}</h3>
+                <h3 className="font-headline text-3xl font-bold tracking-tight">
+                  {subscription?.plan_type === "yearly" ? "Impact Yearly" : "Impact Monthly"}
+                  {isDemoSubscription && subscription ? " (Demo)" : ""}
+                </h3>
                 <p className="font-medium text-on-surface-variant">
                   {subscription?.current_period_end
                     ? `Renews on ${new Date(subscription.current_period_end).toLocaleDateString()}`
@@ -578,34 +634,58 @@ export default function DashboardPage() {
             </div>
 
             <div className="mt-10 space-y-3 pt-6">
-              <button
-                type="button"
-                onClick={openBillingPortal}
-                disabled={subscriptionBusy || !subscription?.stripe_customer_id}
-                className="flex w-full items-center justify-between rounded-xl bg-surface-container-low px-4 py-3 text-sm font-bold text-primary transition-transform hover:translate-x-1 disabled:opacity-50"
-              >
-                Manage Subscription
-                <span className="material-symbols-outlined text-sm">arrow_forward</span>
-              </button>
-
-              {subscription?.cancel_at_period_end ? (
-                <button
-                  type="button"
-                  onClick={() => updateCancellation("resume")}
-                  disabled={subscriptionBusy}
-                  className="w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50"
-                >
-                  Resume Renewal
-                </button>
+              {isDemoSubscription ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => startStripeCheckout(subscription?.plan_type === "yearly" ? "yearly" : "monthly")}
+                    disabled={subscriptionBusy}
+                    className="flex w-full items-center justify-between rounded-xl bg-surface-container-low px-4 py-3 text-sm font-bold text-primary transition-transform hover:translate-x-1 disabled:opacity-50"
+                  >
+                    Upgrade to Real Subscription
+                    <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateCancellation("cancel")}
+                    disabled={subscriptionBusy || !subscription}
+                    className="w-full rounded-xl bg-[rgba(186,26,26,0.92)] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[rgba(186,26,26,1)] disabled:opacity-50"
+                  >
+                    Cancel (Demo)
+                  </button>
+                </>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => updateCancellation("cancel")}
-                  disabled={subscriptionBusy || !subscription?.stripe_subscription_id}
-                  className="w-full rounded-xl bg-[rgba(186,26,26,0.92)] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[rgba(186,26,26,1)] disabled:opacity-50"
-                >
-                  Cancel at Period End
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={openBillingPortal}
+                    disabled={subscriptionBusy || !subscription?.stripe_customer_id}
+                    className="flex w-full items-center justify-between rounded-xl bg-surface-container-low px-4 py-3 text-sm font-bold text-primary transition-transform hover:translate-x-1 disabled:opacity-50"
+                  >
+                    Manage Subscription
+                    <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                  </button>
+
+                  {subscription?.cancel_at_period_end ? (
+                    <button
+                      type="button"
+                      onClick={() => updateCancellation("resume")}
+                      disabled={subscriptionBusy}
+                      className="w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50"
+                    >
+                      Resume Renewal
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => updateCancellation("cancel")}
+                      disabled={subscriptionBusy || !subscription?.stripe_subscription_id}
+                      className="w-full rounded-xl bg-[rgba(186,26,26,0.92)] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[rgba(186,26,26,1)] disabled:opacity-50"
+                    >
+                      Cancel at Period End
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
