@@ -669,10 +669,11 @@ adminRouter.get("/reports/monthly", requireAuth, requireAdmin, async (req, res) 
     return res.status(500).json({ error: "Supabase is not configured" });
   }
 
+  const requestedMonth = req.query.month ? firstOfMonthFromInput(req.query.month) : null;
   let month = null;
 
-  if (req.query.month) {
-    month = firstOfMonthFromInput(req.query.month);
+  if (requestedMonth) {
+    month = requestedMonth;
   } else {
     const { data: latestPublished, error: latestPublishedError } = await db
       .from("draws")
@@ -693,14 +694,44 @@ adminRouter.get("/reports/monthly", requireAuth, requireAdmin, async (req, res) 
     return res.status(400).json({ error: "month must be valid" });
   }
 
+  let { data: draw, error: drawError } = await db
+    .from("draws")
+    .select("id,draw_month,status,draw_mode,jackpot_rollover_cents")
+    .eq("draw_month", month)
+    .maybeSingle();
+
+  if (drawError) {
+    return res.status(500).json({ error: drawError.message });
+  }
+
+  // If a month was provided but has no draw, resolve reports to the latest published draw month
+  // so admin analytics always surfaces meaningful DB-backed data.
+  if (!draw) {
+    const { data: latestPublished, error: latestPublishedError } = await db
+      .from("draws")
+      .select("id,draw_month,status,draw_mode,jackpot_rollover_cents")
+      .eq("status", "published")
+      .order("draw_month", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (latestPublishedError) {
+      return res.status(500).json({ error: latestPublishedError.message });
+    }
+
+    if (latestPublished?.draw_month) {
+      draw = latestPublished;
+      month = latestPublished.draw_month;
+    }
+  }
+
   const nextMonth = nextMonthIso(month);
 
-  const [{ data: draw }, { data: subscribers }, { data: donations, error: donationError }] = await Promise.all([
-    db.from("draws").select("id,draw_month,status,draw_mode,jackpot_rollover_cents").eq("draw_month", month).maybeSingle(),
+  const [{ data: subscribers }, { data: donations, error: donationError }] = await Promise.all([
     db
       .from("subscriptions")
       .select("user_id,status,updated_at")
-      .in("status", ["active", "trialing"]) 
+      .in("status", ["active", "trialing"])
       .order("updated_at", { ascending: false }),
     db
       .from("independent_donations")
@@ -756,6 +787,8 @@ adminRouter.get("/reports/monthly", requireAuth, requireAdmin, async (req, res) 
   const charityTotals = [...donationByCharity.values()].sort((a, b) => b.amountCents - a.amountCents);
 
   return res.status(200).json({
+    requestedMonth: requestedMonth || null,
+    resolvedMonth: month,
     month,
     summary: {
       activeSubscribers,

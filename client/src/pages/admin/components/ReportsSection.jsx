@@ -4,7 +4,33 @@ function money(cents) {
   return formatInrFromCents(cents, { maximumFractionDigits: 0 });
 }
 
-export default function ReportsSection({ stats, monthlyReport, previousReport }) {
+function monthInputFromIso(value) {
+  if (!value) {
+    return "";
+  }
+
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return "";
+  }
+
+  return `${parsed.getUTCFullYear()}-${String(parsed.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+function monthLabel(value) {
+  if (!value) {
+    return "N/A";
+  }
+
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return "N/A";
+  }
+
+  return parsed.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+}
+
+export default function ReportsSection({ stats, monthlyReport, previousReport, month, setMonth, availableDrawMonths }) {
   const summary = monthlyReport?.summary || {};
   const previousSummary = previousReport?.summary || {};
   const winnerCount = Number(summary.winnerCount || 0);
@@ -20,11 +46,37 @@ export default function ReportsSection({ stats, monthlyReport, previousReport })
     { label: "Pending Payout", value: Number(summary.pendingPayoutCount || 0).toLocaleString() },
   ];
 
+  const resolvedMonth = monthlyReport?.resolvedMonth || monthlyReport?.month || null;
+  const requestedMonth = monthlyReport?.requestedMonth || null;
+  const monthOptions = Array.isArray(availableDrawMonths) ? availableDrawMonths : [];
+
   return (
     <>
       <header className="mb-8">
         <h1 className="font-headline text-4xl font-black tracking-tight">Reports & Analytics</h1>
         <p className="mt-2 text-sm text-on-surface-variant">Monthly performance covering users, prize pools, charity contributions, and draw outcomes.</p>
+        <div className="mt-4 flex flex-col gap-2 sm:max-w-sm">
+          <label className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Analytics Month</label>
+          <select
+            value={month}
+            onChange={(event) => setMonth(event.target.value)}
+            className="rounded-xl bg-surface-container-low px-4 py-3 text-sm"
+          >
+            {monthOptions.length === 0 ? <option value="">No draw months found</option> : null}
+            {monthOptions.map((item) => {
+              const optionValue = monthInputFromIso(item.draw_month);
+              return (
+                <option key={item.id} value={optionValue}>
+                  {optionValue || "N/A"} ({item.status}, winners: {Number(item.winner_count || 0)})
+                </option>
+              );
+            })}
+          </select>
+          <p className="text-xs text-on-surface-variant">
+            Showing: {monthLabel(resolvedMonth)}
+            {requestedMonth ? ` (requested ${monthLabel(requestedMonth)})` : ""}
+          </p>
+        </div>
       </header>
 
       <section className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-4">

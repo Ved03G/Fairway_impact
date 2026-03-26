@@ -735,6 +735,9 @@ export default function AdminPage() {
           stats={stats}
           monthlyReport={monthlyReport}
           previousReport={previousReport}
+          month={month}
+          setMonth={setMonth}
+          availableDrawMonths={drawMonths}
         />
       ) : null}
 

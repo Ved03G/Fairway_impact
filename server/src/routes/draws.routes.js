@@ -470,11 +470,13 @@ drawsRouter.get("/admin/months", requireAuth, requireAdmin, async (_req, res) =>
     winner_count: winnerCountsByDraw.get(item.id) || 0,
   }));
 
+  const latestPublishedWithWinners = items.find((item) => item.status === "published" && Number(item.winner_count || 0) > 0) || null;
   const latestPublished = items.find((item) => item.status === "published") || null;
+  const defaultMonth = latestPublishedWithWinners?.draw_month || latestPublished?.draw_month || items[0]?.draw_month || null;
 
   return res.status(200).json({
     items,
-    defaultMonth: latestPublished?.draw_month || items[0]?.draw_month || null,
+    defaultMonth,
   });
 });
 
