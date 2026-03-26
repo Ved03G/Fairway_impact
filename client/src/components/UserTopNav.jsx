@@ -13,6 +13,7 @@ function navItemClass(active) {
 export default function UserTopNav({ active = "" }) {
   const { isAdmin, user } = useAuth();
   const profilePath = isAdmin ? "/admin/profile" : "/profile";
+  const dashboardPath = isAdmin ? "/admin" : "/dashboard";
   const isSignedIn = Boolean(user);
 
   return (
@@ -25,7 +26,7 @@ export default function UserTopNav({ active = "" }) {
         <div className="hidden items-center gap-4 md:flex">
           {isSignedIn ? (
             <>
-              <Link to="/dashboard" className={navItemClass(active === "dashboard")}>
+              <Link to={dashboardPath} className={navItemClass(active === "dashboard")}>
                 Dashboard
               </Link>
               <Link to="/draws" className={navItemClass(active === "draws")}>
@@ -63,7 +64,7 @@ export default function UserTopNav({ active = "" }) {
       <div className="mx-auto flex w-full max-w-400 gap-2 px-4 pb-3 md:hidden">
         {isSignedIn ? (
           <>
-            <Link to="/dashboard" className={`flex-1 rounded-full px-3 py-2 text-center text-sm font-bold ${active === "dashboard" ? "bg-primary/10 text-primary" : "bg-surface-container-low text-on-surface-variant"}`}>
+            <Link to={dashboardPath} className={`flex-1 rounded-full px-3 py-2 text-center text-sm font-bold ${active === "dashboard" ? "bg-primary/10 text-primary" : "bg-surface-container-low text-on-surface-variant"}`}>
               Dashboard
             </Link>
             <Link to="/draws" className={`flex-1 rounded-full px-3 py-2 text-center text-sm font-bold ${active === "draws" ? "bg-primary/10 text-primary" : "bg-surface-container-low text-on-surface-variant"}`}>

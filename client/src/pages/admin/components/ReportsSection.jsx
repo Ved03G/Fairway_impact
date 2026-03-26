@@ -7,6 +7,11 @@ function money(cents) {
 export default function ReportsSection({ stats, monthlyReport, previousReport }) {
   const summary = monthlyReport?.summary || {};
   const previousSummary = previousReport?.summary || {};
+  const winnerCount = Number(summary.winnerCount || 0);
+  const paidCount = Number(summary.paidCount || 0);
+  const pendingVerificationCount = Number(summary.pendingVerificationCount || 0);
+  const payoutCompletionPercent = winnerCount > 0 ? Math.round((paidCount / winnerCount) * 100) : 0;
+  const verificationPendingPercent = winnerCount > 0 ? Math.round((pendingVerificationCount / winnerCount) * 100) : 0;
 
   const drawStats = [
     { label: "Draw Status", value: String(summary.drawStatus || "not_created") },
@@ -50,6 +55,18 @@ export default function ReportsSection({ stats, monthlyReport, previousReport })
               <p className="mt-2 text-lg font-bold">{item.value}</p>
             </article>
           ))}
+        </div>
+        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <article className="rounded-xl bg-surface-container-low p-4">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Payout Completion</p>
+            <p className="mt-2 text-lg font-bold text-primary">{payoutCompletionPercent}%</p>
+            <p className="text-xs text-on-surface-variant">{paidCount} of {winnerCount} winners marked paid</p>
+          </article>
+          <article className="rounded-xl bg-surface-container-low p-4">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Verification Pending</p>
+            <p className="mt-2 text-lg font-bold text-tertiary">{verificationPendingPercent}%</p>
+            <p className="text-xs text-on-surface-variant">{pendingVerificationCount} winners still waiting review</p>
+          </article>
         </div>
       </section>
 

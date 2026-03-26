@@ -33,7 +33,7 @@ function App() {
             <Route
               path="/dashboard"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowAdmin={false}>
                   <DashboardPage />
                 </ProtectedRoute>
               }

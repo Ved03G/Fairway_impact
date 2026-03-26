@@ -94,11 +94,10 @@ export default function LoginPage() {
       return;
     }
 
-    const existingUserRoute = accessMode === "admin"
-      ? (isAdmin ? "/admin" : getNonAdminRoute())
-      : getNonAdminRoute();
+    // Admin users should never be sent to subscriber dashboard.
+    const existingUserRoute = isAdmin ? "/admin" : getNonAdminRoute();
     navigate(existingUserRoute, { replace: true });
-  }, [accessMode, adminLoading, busy, getNonAdminRoute, isAdmin, navigate, suppressAutoRedirect, user]);
+  }, [adminLoading, busy, getNonAdminRoute, isAdmin, navigate, suppressAutoRedirect, user]);
 
   useEffect(() => {
     if (!user) {
@@ -167,12 +166,6 @@ export default function LoginPage() {
         const token = authData?.session?.access_token;
         const adminUser = await hasAdminAccess(token);
 
-        if (accessMode === "customer" && adminUser) {
-          await signOut();
-          setError("This account is registered for admin role. Use Admin mode.");
-          return;
-        }
-
         if (accessMode === "admin") {
           if (!adminUser) {
             await signOut();
@@ -182,6 +175,13 @@ export default function LoginPage() {
 
           roleValidationInProgressRef.current = false;
           navigate("/admin", { replace: true });
+          return;
+        }
+
+        if (adminUser) {
+          await signOut();
+          setError("This account has admin access. Please use Admin mode to sign in.");
+          roleValidationInProgressRef.current = false;
           return;
         }
 

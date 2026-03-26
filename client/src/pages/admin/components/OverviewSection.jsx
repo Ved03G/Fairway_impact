@@ -38,6 +38,7 @@ export default function OverviewSection({
   const match4 = winners.filter((item) => item.match_tier === 4).length;
   const match5 = winners.filter((item) => item.match_tier === 5).length;
   const rolloverOut = Number(prizePool?.rollover_out_cents || 0);
+  const publishedAt = draw?.published_at ? new Date(draw.published_at).toLocaleDateString() : "N/A";
 
   return (
     <>
@@ -55,6 +56,7 @@ export default function OverviewSection({
             <h3 className="font-headline text-4xl font-black">{stats.totalUsers.toLocaleString()}</h3>
             <span className="text-xs font-bold text-primary">{stats.userGrowthLabel}</span>
           </div>
+          <p className="mt-2 text-xs text-on-surface-variant">MoM active subscriber change</p>
         </article>
 
         <article className="rounded-xl bg-surface-container-lowest p-5 shadow-sm">
@@ -63,6 +65,7 @@ export default function OverviewSection({
             <h3 className="font-headline text-4xl font-black">{money(stats.totalPoolCents)}</h3>
             <span className="text-xs font-bold text-primary">{stats.poolGrowthLabel}</span>
           </div>
+          <p className="mt-2 text-xs text-on-surface-variant">Compared with previous month</p>
         </article>
 
         <article className="rounded-xl bg-surface-container-lowest p-5 shadow-sm">
@@ -71,6 +74,7 @@ export default function OverviewSection({
             <h3 className="font-headline text-4xl font-black">{money(stats.charityImpactCents)}</h3>
             <span className="text-xs font-bold text-tertiary">Philanthropic Hub</span>
           </div>
+          <p className="mt-2 text-xs text-on-surface-variant">Direct donations tracked in DB</p>
         </article>
 
         <article className="relative overflow-hidden rounded-xl bg-surface-container-lowest p-5 shadow-sm">
@@ -112,6 +116,9 @@ export default function OverviewSection({
               Numbers: <strong className="text-on-surface">{Array.isArray(draw?.drawn_numbers) && draw.drawn_numbers.length ? `[${draw.drawn_numbers.join(", ")}]` : "Not available"}</strong>
             </p>
             <p>
+              Published at: <strong className="text-on-surface">{publishedAt}</strong>
+            </p>
+            <p>
               Winners: <strong className="text-on-surface">3-match {match3}, 4-match {match4}, 5-match {match5}</strong>
             </p>
             <p>
@@ -126,7 +133,10 @@ export default function OverviewSection({
             <ul className="mt-4 space-y-3 text-sm text-on-surface-variant">
               {activityFeed.map((item) => (
                 <li key={item.id} className="rounded-xl bg-surface-container-low px-4 py-3">
-                  <p className="font-semibold text-on-surface">{item.message}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-semibold text-on-surface">{item.message}</p>
+                    <span className="rounded-full bg-surface-container px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">{item.type}</span>
+                  </div>
                   <p className="mt-1 text-xs">{formatActivityTime(item.createdAt)}</p>
                 </li>
               ))}

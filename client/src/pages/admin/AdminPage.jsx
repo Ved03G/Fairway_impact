@@ -14,6 +14,19 @@ function monthIso(value) {
   return value ? `${value}-01` : undefined;
 }
 
+function monthInputValue(dateValue) {
+  if (!dateValue) {
+    return "";
+  }
+
+  const parsed = new Date(dateValue);
+  if (Number.isNaN(parsed.getTime())) {
+    return "";
+  }
+
+  return `${parsed.getUTCFullYear()}-${String(parsed.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
 function previousMonth(yyyyMm) {
   if (!yyyyMm) {
     return "";
@@ -52,6 +65,7 @@ export default function AdminPage() {
   const [monthlyReport, setMonthlyReport] = useState(null);
   const [previousReport, setPreviousReport] = useState(null);
   const [simulationPreview, setSimulationPreview] = useState(null);
+  const [drawMonths, setDrawMonths] = useState([]);
   const [subscribers, setSubscribers] = useState([]);
   const [charities, setCharities] = useState([]);
   const [charityContributionStats, setCharityContributionStats] = useState(null);
@@ -62,6 +76,7 @@ export default function AdminPage() {
     failedPaymentsCount: 0,
   });
   const [activityFeed, setActivityFeed] = useState([]);
+  const [platformUserCount, setPlatformUserCount] = useState(0);
 
   const [subscriberSearch, setSubscriberSearch] = useState("");
   const [subscriberRoleFilter, setSubscriberRoleFilter] = useState("");
@@ -104,6 +119,16 @@ export default function AdminPage() {
     const query = month ? `?month=${monthIso(month)}` : "";
     const payload = await apiGet(`/api/draws/admin/overview${query}`, session.access_token);
     setOverview(payload || null);
+  }
+
+  async function loadDrawMonths() {
+    if (!session?.access_token) {
+      return null;
+    }
+
+    const payload = await apiGet("/api/draws/admin/months", session.access_token);
+    setDrawMonths(payload.items || []);
+    return payload;
   }
 
   async function loadValidation() {
@@ -151,6 +176,15 @@ export default function AdminPage() {
     const suffix = params.toString() ? `?${params.toString()}` : "";
     const payload = await apiGet(`/api/admin/subscribers${suffix}`, session.access_token);
     setSubscribers(payload.items || []);
+  }
+
+  async function loadPlatformUserCount() {
+    if (!session?.access_token) {
+      return;
+    }
+
+    const payload = await apiGet("/api/admin/subscribers", session.access_token);
+    setPlatformUserCount(Number(payload.count || 0));
   }
 
   async function loadCharities() {
@@ -234,10 +268,16 @@ export default function AdminPage() {
     setError("");
 
     try {
+      const drawMonthPayload = await loadDrawMonths();
+      if (!month && drawMonthPayload?.defaultMonth) {
+        setMonth(monthInputValue(drawMonthPayload.defaultMonth));
+      }
+
       await Promise.all([
         loadOverview(),
         loadValidation(),
         loadMonthlyReport(),
+        loadPlatformUserCount(),
         loadSubscribers(),
         loadCharities(),
         loadCharityContributions(),
@@ -258,7 +298,7 @@ export default function AdminPage() {
     }
 
     refreshAll();
-  }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [session, month]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function runDrawAction(action, options = {}) {
     if (!session?.access_token) {
@@ -557,16 +597,22 @@ export default function AdminPage() {
   }
 
   const stats = useMemo(() => {
-    const totalUsers = subscribers.length;
+    const totalUsers = Number(platformUserCount || 0);
     const totalPoolCents = Number(monthlyReport?.summary?.totalPoolCents || 0);
     const charityImpactCents = Number(monthlyReport?.summary?.independentDonationTotalCents || 0);
     const eligibleEntries = Number(validation?.counts?.entries || 0);
     const charityAllocation = totalPoolCents > 0
       ? Math.min(100, Math.round((charityImpactCents / totalPoolCents) * 100))
-      : 20;
+      : 0;
 
     const prevPool = Number(previousReport?.summary?.totalPoolCents || 0);
-    const poolGrowth = prevPool > 0 ? ((totalPoolCents - prevPool) / prevPool) * 100 : 0;
+    const poolGrowth = prevPool > 0 ? ((totalPoolCents - prevPool) / prevPool) * 100 : null;
+
+    const currentActiveSubscribers = Number(monthlyReport?.summary?.activeSubscribers || 0);
+    const previousActiveSubscribers = Number(previousReport?.summary?.activeSubscribers || 0);
+    const userGrowth = previousActiveSubscribers > 0
+      ? ((currentActiveSubscribers - previousActiveSubscribers) / previousActiveSubscribers) * 100
+      : null;
 
     const totalChecks = 4;
     const passingChecks = [
@@ -576,7 +622,7 @@ export default function AdminPage() {
       validation?.checks?.rolloverExpectedWhenNoTier5,
     ].filter(Boolean).length;
 
-    const drawEfficiency = Math.round((passingChecks / totalChecks) * 1000) / 10;
+    const drawEfficiency = totalChecks > 0 ? Math.round((passingChecks / totalChecks) * 1000) / 10 : 0;
 
     return {
       totalUsers,
@@ -585,10 +631,10 @@ export default function AdminPage() {
       eligibleEntries,
       charityAllocation,
       drawEfficiency,
-      userGrowthLabel: "+12%",
-      poolGrowthLabel: `${poolGrowth >= 0 ? "+" : ""}${poolGrowth.toFixed(1)}%`,
+      userGrowthLabel: userGrowth === null ? "N/A" : `${userGrowth >= 0 ? "+" : ""}${userGrowth.toFixed(1)}%`,
+      poolGrowthLabel: poolGrowth === null ? "N/A" : `${poolGrowth >= 0 ? "+" : ""}${poolGrowth.toFixed(1)}%`,
     };
-  }, [monthlyReport, previousReport, subscribers, validation]);
+  }, [monthlyReport, previousReport, platformUserCount, validation]);
 
   const winners = overview?.winners || [];
 
@@ -631,6 +677,7 @@ export default function AdminPage() {
           busy={busy}
           month={month}
           setMonth={setMonth}
+          availableDrawMonths={drawMonths}
           mode={mode}
           setMode={setMode}
           stats={stats}

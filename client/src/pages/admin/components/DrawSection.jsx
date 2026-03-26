@@ -8,6 +8,7 @@ export default function DrawSection({
   busy,
   month,
   setMonth,
+  availableDrawMonths,
   mode,
   setMode,
   stats,
@@ -38,6 +39,7 @@ export default function DrawSection({
   const match3Each = match3Winners.length > 0 ? Number(match3Winners[0]?.prize_cents || 0) : 0;
   const noWinners = match3Winners.length + match4Winners.length + match5Winners.length === 0;
   const onlyThreeMatch = match3Winners.length > 0 && match4Winners.length === 0 && match5Winners.length === 0;
+  const drawHistory = Array.isArray(availableDrawMonths) ? availableDrawMonths : [];
 
   return (
     <>
@@ -51,6 +53,32 @@ export default function DrawSection({
           <h2 className="font-headline text-2xl font-bold">Draw Configuration</h2>
 
           <div className="mt-5 space-y-4">
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Browse Draw Months</label>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {drawHistory.length === 0 ? (
+                  <span className="rounded-lg bg-surface-container-low px-3 py-2 text-xs text-on-surface-variant">No draw history found</span>
+                ) : (
+                  drawHistory.slice(0, 8).map((item) => {
+                    const monthKey = String(item.draw_month || "").slice(0, 7);
+                    const active = monthKey === month;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setMonth(monthKey)}
+                        className={`rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-widest ${
+                          active ? "bg-primary text-white" : "bg-surface-container-low text-on-surface"
+                        }`}
+                      >
+                        {monthKey || "N/A"} ({item.status})
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Algorithm Logic</label>
               <select value={mode} onChange={(event) => setMode(event.target.value)} className="mt-2 w-full rounded-xl bg-surface-container-low px-4 py-3 text-sm">

@@ -870,8 +870,8 @@ adminRouter.get("/activity", requireAuth, requireAdmin, async (req, res) => {
   ] = await Promise.all([
     db
       .from("winners")
-      .select("id,match_tier,prize_cents,created_at,profiles!winners_user_id_fkey(full_name)")
-      .order("created_at", { ascending: false })
+      .select("id,match_tier,prize_cents,created_at,draw_id,profiles!winners_user_id_fkey(full_name),draws(draw_month,published_at)")
+      .order("draw_id", { ascending: false })
       .limit(limitValue),
     db
       .from("profiles")
@@ -898,11 +898,16 @@ adminRouter.get("/activity", requireAuth, requireAdmin, async (req, res) => {
   const activities = [];
 
   (recentWinners || []).forEach((winner) => {
+    const drawMonthLabel = winner.draws?.draw_month
+      ? new Date(winner.draws.draw_month).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })
+      : "Unknown month";
+    const occurredAt = winner.draws?.published_at || winner.created_at;
+
     activities.push({
       id: `winner-${winner.id}`,
       type: "winner",
-      message: `${winner.profiles?.full_name || "A player"} won ₹${(Number(winner.prize_cents || 0) / 100).toFixed(2)} (${winner.match_tier}-match)`,
-      createdAt: winner.created_at,
+      message: `${winner.profiles?.full_name || "A player"} won ₹${(Number(winner.prize_cents || 0) / 100).toFixed(2)} in ${drawMonthLabel} (${winner.match_tier}-match)`,
+      createdAt: occurredAt,
     });
   });
 

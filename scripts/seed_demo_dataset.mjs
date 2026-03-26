@@ -380,6 +380,8 @@ async function seedScores(usersWithIds) {
 
 async function seedDraws(usersWithIds) {
   const adminUser = usersWithIds.find((item) => item.role === "admin");
+  const publishedAtTwoMonthsAgo = isoDaysFromNow(-69);
+  const publishedAtLastMonth = isoDaysFromNow(-39);
   const drawRows = [
     {
       draw_month: monthStart(-2),
@@ -387,7 +389,7 @@ async function seedDraws(usersWithIds) {
       status: "published",
       drawn_numbers: [4, 11, 19, 32, 41],
       simulated_at: isoDaysFromNow(-70),
-      published_at: isoDaysFromNow(-69),
+      published_at: publishedAtTwoMonthsAgo,
       jackpot_rollover_cents: 0,
       created_by: adminUser?.id || null,
       updated_at: new Date().toISOString(),
@@ -398,7 +400,7 @@ async function seedDraws(usersWithIds) {
       status: "published",
       drawn_numbers: [7, 13, 21, 33, 42],
       simulated_at: isoDaysFromNow(-40),
-      published_at: isoDaysFromNow(-39),
+      published_at: publishedAtLastMonth,
       jackpot_rollover_cents: 150000,
       created_by: adminUser?.id || null,
       updated_at: new Date().toISOString(),
@@ -472,33 +474,45 @@ async function seedDraws(usersWithIds) {
   const drawLastMonth = drawByMonth.get(monthStart(-1));
 
   const byEmail = new Map(usersWithIds.map((item) => [item.email, item.id]));
+  const activeMemberId = byEmail.get("member.active@fairwayimpact.dev");
+  const trialMemberId = byEmail.get("member.trial@fairwayimpact.dev");
+  const canceledMemberId = byEmail.get("member.canceled@fairwayimpact.dev");
+  const lapsedMemberId = byEmail.get("member.lapsed@fairwayimpact.dev");
+
+  await db.from("draw_entries").update({ matched_count: 4 }).eq("draw_id", drawTwoMonthsAgo).eq("user_id", activeMemberId);
+  await db.from("draw_entries").update({ matched_count: 3 }).eq("draw_id", drawTwoMonthsAgo).eq("user_id", trialMemberId);
+  await db.from("draw_entries").update({ matched_count: 5 }).eq("draw_id", drawLastMonth).eq("user_id", activeMemberId);
+  await db.from("draw_entries").update({ matched_count: 4 }).eq("draw_id", drawLastMonth).eq("user_id", canceledMemberId);
+  await db.from("draw_entries").update({ matched_count: 3 }).eq("draw_id", drawLastMonth).eq("user_id", lapsedMemberId);
 
   const winnersRows = [
     {
       draw_id: drawTwoMonthsAgo,
-      user_id: byEmail.get("member.active@fairwayimpact.dev"),
+      user_id: activeMemberId,
       match_tier: 4,
-      prize_cents: 42000,
+      prize_cents: 84000,
       payout_status: "paid",
       verification_status: "approved",
       reviewed_by: adminUser?.id || null,
       reviewed_at: isoDaysFromNow(-67),
       paid_at: isoDaysFromNow(-66),
+      created_at: publishedAtTwoMonthsAgo,
     },
     {
       draw_id: drawTwoMonthsAgo,
-      user_id: byEmail.get("member.trial@fairwayimpact.dev"),
+      user_id: trialMemberId,
       match_tier: 3,
-      prize_cents: 30000,
+      prize_cents: 60000,
       payout_status: "paid",
       verification_status: "approved",
       reviewed_by: adminUser?.id || null,
       reviewed_at: isoDaysFromNow(-67),
       paid_at: isoDaysFromNow(-66),
+      created_at: publishedAtTwoMonthsAgo,
     },
     {
       draw_id: drawLastMonth,
-      user_id: byEmail.get("member.active@fairwayimpact.dev"),
+      user_id: activeMemberId,
       match_tier: 5,
       prize_cents: 270000,
       payout_status: "paid",
@@ -506,24 +520,27 @@ async function seedDraws(usersWithIds) {
       reviewed_by: adminUser?.id || null,
       reviewed_at: isoDaysFromNow(-35),
       paid_at: isoDaysFromNow(-34),
+      created_at: publishedAtLastMonth,
     },
     {
       draw_id: drawLastMonth,
-      user_id: byEmail.get("member.canceled@fairwayimpact.dev"),
+      user_id: canceledMemberId,
       match_tier: 4,
-      prize_cents: 90000,
+      prize_cents: 105000,
       payout_status: "pending",
       verification_status: "pending",
+      created_at: publishedAtLastMonth,
     },
     {
       draw_id: drawLastMonth,
-      user_id: byEmail.get("member.lapsed@fairwayimpact.dev"),
+      user_id: lapsedMemberId,
       match_tier: 3,
       prize_cents: 75000,
       payout_status: "pending",
       verification_status: "approved",
       reviewed_by: adminUser?.id || null,
       reviewed_at: isoDaysFromNow(-35),
+      created_at: publishedAtLastMonth,
     },
   ].filter((row) => row.draw_id && row.user_id);
 
