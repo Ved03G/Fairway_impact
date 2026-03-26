@@ -71,6 +71,7 @@ export default function AdminPage() {
   const [charityContributionStats, setCharityContributionStats] = useState(null);
   const [payoutQueue, setPayoutQueue] = useState([]);
   const [allWinners, setAllWinners] = useState([]);
+  const [winnersMonthFilter, setWinnersMonthFilter] = useState("");
   const [alerts, setAlerts] = useState({
     pendingVerificationCount: 0,
     pendingPayoutCount: 0,
@@ -158,12 +159,13 @@ export default function AdminPage() {
     }
   }
 
-  async function loadAllWinners() {
+  async function loadAllWinners(monthFilter = winnersMonthFilter) {
     if (!session?.access_token) {
       return;
     }
 
-    const payload = await apiGet("/api/admin/payouts", session.access_token);
+    const query = monthFilter ? `?month=${monthIso(monthFilter)}` : "";
+    const payload = await apiGet(`/api/admin/payouts${query}`, session.access_token);
     setAllWinners(payload.items || []);
   }
 
@@ -289,7 +291,7 @@ export default function AdminPage() {
         loadOverview(resolvedMonth),
         loadValidation(resolvedMonth),
         loadMonthlyReport(resolvedMonth),
-        loadAllWinners(),
+        loadAllWinners(winnersMonthFilter),
         loadPlatformUserCount(),
         loadSubscribers(),
         loadCharities(),
@@ -312,6 +314,16 @@ export default function AdminPage() {
 
     refreshAll();
   }, [session, month]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!session?.access_token || activeTab !== "winners") {
+      return;
+    }
+
+    loadAllWinners(winnersMonthFilter).catch((err) => {
+      setError(err.message || "Failed to load winners");
+    });
+  }, [activeTab, session, winnersMonthFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function runDrawAction(action, options = {}) {
     if (!session?.access_token) {
@@ -405,7 +417,7 @@ export default function AdminPage() {
 
     try {
       await apiPatch(`/api/draws/winners/${winnerId}/payout`, session.access_token, { payoutStatus: "paid" });
-      await Promise.all([loadOverview(), loadPayoutQueue(), loadMonthlyReport(), loadAlerts(), loadActivityFeed()]);
+      await Promise.all([loadOverview(month), loadPayoutQueue(), loadMonthlyReport(month), loadAlerts(), loadActivityFeed(), loadAllWinners(winnersMonthFilter)]);
       setMessage("Winner marked as paid.");
     } catch (err) {
       setError(err.message || "Failed to mark paid");
@@ -427,7 +439,7 @@ export default function AdminPage() {
         verificationStatus,
         rejectionReason,
       });
-      await Promise.all([loadOverview(), loadPayoutQueue(), loadMonthlyReport(), loadAlerts(), loadActivityFeed()]);
+      await Promise.all([loadOverview(month), loadPayoutQueue(), loadMonthlyReport(month), loadAlerts(), loadActivityFeed(), loadAllWinners(winnersMonthFilter)]);
       setMessage(`Winner ${verificationStatus}.`);
     } catch (err) {
       setError(err.message || "Failed to review winner");
@@ -725,6 +737,9 @@ export default function AdminPage() {
           busy={busy}
           winners={winnersList}
           payoutQueue={payoutQueue}
+          availableDrawMonths={drawMonths}
+          monthFilter={winnersMonthFilter}
+          onMonthFilterChange={setWinnersMonthFilter}
           onMarkPaid={markPaid}
           onReviewWinner={reviewWinner}
         />

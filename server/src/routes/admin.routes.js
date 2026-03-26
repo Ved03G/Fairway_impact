@@ -8,6 +8,8 @@ import { syncSubscriptionFromStripe } from "../services/subscriptionSync.js";
 import { validateScorePayload } from "../utils/scoreValidation.js";
 
 const adminRouter = Router();
+const PROOF_BUCKET = "winner-proofs";
+const SIGNED_URL_TTL_SECONDS = 60 * 60;
 
 function getDbClient() {
   return getSupabaseAdminClient() || getSupabaseClient();
@@ -36,6 +38,63 @@ function toSlug(value) {
     .replace(/[^a-z0-9\s-]/g, "")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-");
+}
+
+function isLegacyPublicProofUrl(url) {
+  if (!url || !env.supabaseUrl) {
+    return false;
+  }
+
+  try {
+    const parsed = new URL(url);
+    const expectedHost = new URL(env.supabaseUrl).host;
+
+    return (
+      parsed.host === expectedHost
+      && parsed.pathname.startsWith("/storage/v1/object/public/winner-proofs/")
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function attachProofAccessUrls(winners) {
+  if (!Array.isArray(winners) || winners.length === 0) {
+    return [];
+  }
+
+  const admin = getSupabaseAdminClient();
+
+  const signed = await Promise.all(
+    winners.map(async (winner) => {
+      const raw = String(winner.proof_url || "").trim();
+
+      if (!raw) {
+        return { ...winner, proof_access_url: null };
+      }
+
+      if (isLegacyPublicProofUrl(raw) || /^https?:\/\//i.test(raw)) {
+        return { ...winner, proof_access_url: raw };
+      }
+
+      if (!admin) {
+        return { ...winner, proof_access_url: null };
+      }
+
+      const { data, error } = await admin.storage.from(PROOF_BUCKET).createSignedUrl(raw, SIGNED_URL_TTL_SECONDS);
+
+      if (error) {
+        return { ...winner, proof_access_url: null };
+      }
+
+      return {
+        ...winner,
+        proof_access_url: data?.signedUrl || null,
+      };
+    }),
+  );
+
+  return signed;
 }
 
 async function getUserSubscription(db, userId) {
@@ -630,12 +689,42 @@ adminRouter.get("/payouts", requireAuth, requireAdmin, async (req, res) => {
   const payoutStatus = String(req.query.payoutStatus || "").trim().toLowerCase();
   const verificationStatus = String(req.query.verificationStatus || "").trim().toLowerCase();
   const search = String(req.query.search || "").trim().toLowerCase();
+  const month = req.query.month ? firstOfMonthFromInput(req.query.month) : null;
 
-  const { data, error } = await db
+  if (req.query.month && !month) {
+    return res.status(400).json({ error: "month must be valid" });
+  }
+
+  let drawIdForMonth = null;
+  if (month) {
+    const { data: drawForMonth, error: drawError } = await db
+      .from("draws")
+      .select("id")
+      .eq("draw_month", month)
+      .maybeSingle();
+
+    if (drawError) {
+      return res.status(500).json({ error: drawError.message });
+    }
+
+    if (!drawForMonth?.id) {
+      return res.status(200).json({ count: 0, items: [] });
+    }
+
+    drawIdForMonth = drawForMonth.id;
+  }
+
+  let winnersQuery = db
     .from("winners")
-    .select("id,user_id,draw_id,match_tier,prize_cents,payout_status,verification_status,created_at,proof_url,profiles!winners_user_id_fkey(full_name),draws(draw_month)")
+    .select("id,user_id,draw_id,match_tier,prize_cents,payout_status,verification_status,rejection_reason,reviewed_at,created_at,proof_url,profiles!winners_user_id_fkey(full_name),draws(draw_month)")
     .order("created_at", { ascending: false })
     .limit(500);
+
+  if (drawIdForMonth) {
+    winnersQuery = winnersQuery.eq("draw_id", drawIdForMonth);
+  }
+
+  const { data, error } = await winnersQuery;
 
   if (error) {
     return res.status(500).json({ error: error.message });
@@ -658,6 +747,8 @@ adminRouter.get("/payouts", requireAuth, requireAdmin, async (req, res) => {
       return fullName.includes(search) || userId.includes(search);
     });
   }
+
+  items = await attachProofAccessUrls(items);
 
   return res.status(200).json({ count: items.length, items });
 });

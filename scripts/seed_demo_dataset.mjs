@@ -560,7 +560,13 @@ async function seedDraws(usersWithIds) {
       offset: -3,
       winners: [
         { email: "member.pastdue@fairwayimpact.dev", tier: 4, payout: "pending", verification: "approved" },
-        { email: "member.canceled@fairwayimpact.dev", tier: 3, payout: "pending", verification: "pending" },
+        {
+          email: "member.canceled@fairwayimpact.dev",
+          tier: 3,
+          payout: "pending",
+          verification: "rejected",
+          rejectionReason: "Uploaded screenshot is unclear and does not show full winner ID.",
+        },
       ],
     },
     {
@@ -574,7 +580,13 @@ async function seedDraws(usersWithIds) {
     {
       offset: -1,
       winners: [
-        { email: "member.new@fairwayimpact.dev", tier: 4, payout: "pending", verification: "pending" },
+        {
+          email: "member.new@fairwayimpact.dev",
+          tier: 4,
+          payout: "pending",
+          verification: "pending",
+          proofUrl: null,
+        },
         { email: "member.trial@fairwayimpact.dev", tier: 3, payout: "pending", verification: "approved" },
       ],
     },
@@ -629,6 +641,14 @@ async function seedDraws(usersWithIds) {
           : tier3Each;
 
       const pending = winner.verification === "pending";
+      const rejected = winner.verification === "rejected";
+      const hasExplicitProofUrl = Object.prototype.hasOwnProperty.call(winner, "proofUrl");
+      const seededProofUrl = hasExplicitProofUrl
+        ? winner.proofUrl
+        : pending
+          ? "https://images.unsplash.com/photo-1556740758-90de374c12ad"
+          : "https://images.unsplash.com/photo-1450101499163-c8848c66ca85";
+
       winnersRows.push({
         draw_id: drawId,
         user_id: userId,
@@ -636,8 +656,8 @@ async function seedDraws(usersWithIds) {
         prize_cents: prizeCents,
         payout_status: winner.payout,
         verification_status: winner.verification,
-        proof_url: pending ? "https://images.unsplash.com/photo-1556740758-90de374c12ad" : "https://images.unsplash.com/photo-1450101499163-c8848c66ca85",
-        rejection_reason: null,
+        proof_url: seededProofUrl,
+        rejection_reason: rejected ? String(winner.rejectionReason || "Proof rejected by admin review") : null,
         reviewed_by: pending ? null : (adminUser?.id || null),
         reviewed_at: pending ? null : isoDaysFromNow(-(item.publishedDaysAgo - 2)),
         paid_at: winner.payout === "paid" ? isoDaysFromNow(-(item.publishedDaysAgo - 3)) : null,

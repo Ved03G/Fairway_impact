@@ -752,6 +752,10 @@ drawsRouter.patch("/winners/:winnerId/review", requireAuth, requireAdmin, async 
     return res.status(409).json({ error: "Cannot review winner after payout is marked paid" });
   }
 
+  if (existingWinner.verification_status !== "pending") {
+    return res.status(409).json({ error: "Only pending winners can be reviewed" });
+  }
+
   if (existingWinner.verification_status === status) {
     return res.status(200).json({
       message: `Winner already ${status}`,
