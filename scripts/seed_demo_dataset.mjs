@@ -49,6 +49,34 @@ const DEMO_USERS = [
     role: "subscriber",
     countryCode: "IN",
   },
+  {
+    email: "member.pro@fairwayimpact.dev",
+    password: "Member#2026!",
+    fullName: "Priya Nair",
+    role: "subscriber",
+    countryCode: "IN",
+  },
+  {
+    email: "member.weekend@fairwayimpact.dev",
+    password: "Member#2026!",
+    fullName: "Karan Malhotra",
+    role: "subscriber",
+    countryCode: "IN",
+  },
+  {
+    email: "member.new@fairwayimpact.dev",
+    password: "Member#2026!",
+    fullName: "Sara Iyer",
+    role: "subscriber",
+    countryCode: "IN",
+  },
+  {
+    email: "member.pastdue@fairwayimpact.dev",
+    password: "Member#2026!",
+    fullName: "Dev Khanna",
+    role: "subscriber",
+    countryCode: "IN",
+  },
 ];
 
 const CHARITIES = [
@@ -323,6 +351,46 @@ async function seedSubscriptions(usersWithIds, hasSourceColumn) {
       current_period_end: null,
       cancel_at_period_end: false,
     },
+    {
+      user_id: byEmail.get("member.pro@fairwayimpact.dev"),
+      plan_type: "yearly",
+      status: "active",
+      amount_cents: 1200000,
+      currency: "inr",
+      current_period_start: now.toISOString(),
+      current_period_end: in365Days,
+      cancel_at_period_end: false,
+    },
+    {
+      user_id: byEmail.get("member.weekend@fairwayimpact.dev"),
+      plan_type: "monthly",
+      status: "active",
+      amount_cents: 150000,
+      currency: "inr",
+      current_period_start: now.toISOString(),
+      current_period_end: in30Days,
+      cancel_at_period_end: false,
+    },
+    {
+      user_id: byEmail.get("member.new@fairwayimpact.dev"),
+      plan_type: "monthly",
+      status: "trialing",
+      amount_cents: 150000,
+      currency: "inr",
+      current_period_start: now.toISOString(),
+      current_period_end: in30Days,
+      cancel_at_period_end: false,
+    },
+    {
+      user_id: byEmail.get("member.pastdue@fairwayimpact.dev"),
+      plan_type: "monthly",
+      status: "past_due",
+      amount_cents: 150000,
+      currency: "inr",
+      current_period_start: sevenDaysAgo,
+      current_period_end: in30Days,
+      cancel_at_period_end: false,
+    },
   ];
 
   const payload = hasSourceColumn
@@ -380,43 +448,38 @@ async function seedScores(usersWithIds) {
 
 async function seedDraws(usersWithIds) {
   const adminUser = usersWithIds.find((item) => item.role === "admin");
-  const publishedAtTwoMonthsAgo = isoDaysFromNow(-69);
-  const publishedAtLastMonth = isoDaysFromNow(-39);
-  const drawRows = [
-    {
-      draw_month: monthStart(-2),
-      draw_mode: "weighted",
-      status: "published",
-      drawn_numbers: [4, 11, 19, 32, 41],
-      simulated_at: isoDaysFromNow(-70),
-      published_at: publishedAtTwoMonthsAgo,
-      jackpot_rollover_cents: 0,
-      created_by: adminUser?.id || null,
-      updated_at: new Date().toISOString(),
-    },
-    {
-      draw_month: monthStart(-1),
-      draw_mode: "random",
-      status: "published",
-      drawn_numbers: [7, 13, 21, 33, 42],
-      simulated_at: isoDaysFromNow(-40),
-      published_at: publishedAtLastMonth,
-      jackpot_rollover_cents: 150000,
-      created_by: adminUser?.id || null,
-      updated_at: new Date().toISOString(),
-    },
-    {
-      draw_month: monthStart(0),
-      draw_mode: "weighted",
-      status: "draft",
-      drawn_numbers: [5, 12, 20, 29, 44],
-      simulated_at: null,
-      published_at: null,
-      jackpot_rollover_cents: 0,
-      created_by: adminUser?.id || null,
-      updated_at: new Date().toISOString(),
-    },
+  const drawBlueprint = [
+    { offset: -6, mode: "weighted", numbers: [4, 11, 19, 32, 41], publishedDaysAgo: 192, basePoolCents: 220000 },
+    { offset: -5, mode: "random", numbers: [6, 12, 18, 29, 43], publishedDaysAgo: 161, basePoolCents: 250000 },
+    { offset: -4, mode: "weighted", numbers: [7, 13, 21, 33, 42], publishedDaysAgo: 131, basePoolCents: 280000 },
+    { offset: -3, mode: "random", numbers: [3, 9, 17, 24, 39], publishedDaysAgo: 101, basePoolCents: 300000 },
+    { offset: -2, mode: "weighted", numbers: [5, 10, 20, 31, 44], publishedDaysAgo: 71, basePoolCents: 320000 },
+    { offset: -1, mode: "random", numbers: [8, 14, 22, 30, 45], publishedDaysAgo: 41, basePoolCents: 360000 },
   ];
+
+  const drawRows = drawBlueprint.map((item) => ({
+    draw_month: monthStart(item.offset),
+    draw_mode: item.mode,
+    status: "published",
+    drawn_numbers: item.numbers,
+    simulated_at: isoDaysFromNow(-(item.publishedDaysAgo + 2)),
+    published_at: isoDaysFromNow(-item.publishedDaysAgo),
+    jackpot_rollover_cents: 0,
+    created_by: adminUser?.id || null,
+    updated_at: new Date().toISOString(),
+  }));
+
+  drawRows.push({
+    draw_month: monthStart(0),
+    draw_mode: "weighted",
+    status: "draft",
+    drawn_numbers: [5, 12, 20, 29, 44],
+    simulated_at: null,
+    published_at: null,
+    jackpot_rollover_cents: 0,
+    created_by: adminUser?.id || null,
+    updated_at: new Date().toISOString(),
+  });
 
   const { error: upsertError } = await db.from("draws").upsert(drawRows, { onConflict: "draw_month" });
   if (upsertError) {
@@ -433,7 +496,7 @@ async function seedDraws(usersWithIds) {
   }
 
   const drawByMonth = new Map((draws || []).map((item) => [item.draw_month, item.id]));
-  const publishedDrawIds = [drawByMonth.get(monthStart(-2)), drawByMonth.get(monthStart(-1))].filter(Boolean);
+  const publishedDrawIds = drawBlueprint.map((item) => drawByMonth.get(monthStart(item.offset))).filter(Boolean);
 
   if (publishedDrawIds.length === 0) {
     return;
@@ -444,6 +507,7 @@ async function seedDraws(usersWithIds) {
   await db.from("prize_pools").delete().in("draw_id", publishedDrawIds);
 
   const subscribers = usersWithIds.filter((item) => item.role === "subscriber");
+  const byEmail = new Map(usersWithIds.map((item) => [item.email, item.id]));
 
   const entryRows = [];
   publishedDrawIds.forEach((drawId, drawIdx) => {
@@ -459,7 +523,7 @@ async function seedDraws(usersWithIds) {
           ((base + 21) % 45) + 1,
           ((base + 31) % 45) + 1,
         ],
-        matched_count: Math.min(5, Math.max(0, (userIdx + drawIdx) % 5)),
+        matched_count: Math.min(5, Math.max(0, (userIdx + drawIdx) % 3)),
         eligible: true,
       });
     });
@@ -470,107 +534,135 @@ async function seedDraws(usersWithIds) {
     throw new Error(entryError.message);
   }
 
-  const drawTwoMonthsAgo = drawByMonth.get(monthStart(-2));
-  const drawLastMonth = drawByMonth.get(monthStart(-1));
+  const winnerBlueprint = [
+    {
+      offset: -6,
+      winners: [
+        { email: "member.active@fairwayimpact.dev", tier: 4, payout: "paid", verification: "approved" },
+        { email: "member.trial@fairwayimpact.dev", tier: 3, payout: "paid", verification: "approved" },
+      ],
+    },
+    {
+      offset: -5,
+      winners: [
+        { email: "member.weekend@fairwayimpact.dev", tier: 3, payout: "paid", verification: "approved" },
+      ],
+    },
+    {
+      offset: -4,
+      winners: [
+        { email: "member.pro@fairwayimpact.dev", tier: 5, payout: "paid", verification: "approved" },
+        { email: "member.active@fairwayimpact.dev", tier: 4, payout: "paid", verification: "approved" },
+        { email: "member.new@fairwayimpact.dev", tier: 3, payout: "paid", verification: "approved" },
+      ],
+    },
+    {
+      offset: -3,
+      winners: [
+        { email: "member.pastdue@fairwayimpact.dev", tier: 4, payout: "pending", verification: "approved" },
+        { email: "member.canceled@fairwayimpact.dev", tier: 3, payout: "pending", verification: "pending" },
+      ],
+    },
+    {
+      offset: -2,
+      winners: [
+        { email: "member.active@fairwayimpact.dev", tier: 5, payout: "paid", verification: "approved" },
+        { email: "member.pro@fairwayimpact.dev", tier: 4, payout: "paid", verification: "approved" },
+        { email: "member.weekend@fairwayimpact.dev", tier: 3, payout: "paid", verification: "approved" },
+      ],
+    },
+    {
+      offset: -1,
+      winners: [
+        { email: "member.new@fairwayimpact.dev", tier: 4, payout: "pending", verification: "pending" },
+        { email: "member.trial@fairwayimpact.dev", tier: 3, payout: "pending", verification: "approved" },
+      ],
+    },
+  ];
 
-  const byEmail = new Map(usersWithIds.map((item) => [item.email, item.id]));
-  const activeMemberId = byEmail.get("member.active@fairwayimpact.dev");
-  const trialMemberId = byEmail.get("member.trial@fairwayimpact.dev");
-  const canceledMemberId = byEmail.get("member.canceled@fairwayimpact.dev");
-  const lapsedMemberId = byEmail.get("member.lapsed@fairwayimpact.dev");
+  let rolloverInCents = 0;
+  const winnersRows = [];
+  const prizePools = [];
 
-  await db.from("draw_entries").update({ matched_count: 4 }).eq("draw_id", drawTwoMonthsAgo).eq("user_id", activeMemberId);
-  await db.from("draw_entries").update({ matched_count: 3 }).eq("draw_id", drawTwoMonthsAgo).eq("user_id", trialMemberId);
-  await db.from("draw_entries").update({ matched_count: 5 }).eq("draw_id", drawLastMonth).eq("user_id", activeMemberId);
-  await db.from("draw_entries").update({ matched_count: 4 }).eq("draw_id", drawLastMonth).eq("user_id", canceledMemberId);
-  await db.from("draw_entries").update({ matched_count: 3 }).eq("draw_id", drawLastMonth).eq("user_id", lapsedMemberId);
+  for (const item of drawBlueprint) {
+    const drawMonth = monthStart(item.offset);
+    const drawId = drawByMonth.get(drawMonth);
+    const winnerSpec = winnerBlueprint.find((row) => row.offset === item.offset);
+    const specWinners = winnerSpec?.winners || [];
 
-  const winnersRows = [
-    {
-      draw_id: drawTwoMonthsAgo,
-      user_id: activeMemberId,
-      match_tier: 4,
-      prize_cents: 84000,
-      payout_status: "paid",
-      verification_status: "approved",
-      reviewed_by: adminUser?.id || null,
-      reviewed_at: isoDaysFromNow(-67),
-      paid_at: isoDaysFromNow(-66),
-      created_at: publishedAtTwoMonthsAgo,
-    },
-    {
-      draw_id: drawTwoMonthsAgo,
-      user_id: trialMemberId,
-      match_tier: 3,
-      prize_cents: 60000,
-      payout_status: "paid",
-      verification_status: "approved",
-      reviewed_by: adminUser?.id || null,
-      reviewed_at: isoDaysFromNow(-67),
-      paid_at: isoDaysFromNow(-66),
-      created_at: publishedAtTwoMonthsAgo,
-    },
-    {
-      draw_id: drawLastMonth,
-      user_id: activeMemberId,
-      match_tier: 5,
-      prize_cents: 270000,
-      payout_status: "paid",
-      verification_status: "approved",
-      reviewed_by: adminUser?.id || null,
-      reviewed_at: isoDaysFromNow(-35),
-      paid_at: isoDaysFromNow(-34),
-      created_at: publishedAtLastMonth,
-    },
-    {
-      draw_id: drawLastMonth,
-      user_id: canceledMemberId,
-      match_tier: 4,
-      prize_cents: 105000,
-      payout_status: "pending",
-      verification_status: "pending",
-      created_at: publishedAtLastMonth,
-    },
-    {
-      draw_id: drawLastMonth,
-      user_id: lapsedMemberId,
-      match_tier: 3,
-      prize_cents: 75000,
-      payout_status: "pending",
-      verification_status: "approved",
-      reviewed_by: adminUser?.id || null,
-      reviewed_at: isoDaysFromNow(-35),
-      created_at: publishedAtLastMonth,
-    },
-  ].filter((row) => row.draw_id && row.user_id);
+    if (!drawId) {
+      continue;
+    }
+
+    const tier5Cents = Math.floor((item.basePoolCents * 40) / 100);
+    const tier4Cents = Math.floor((item.basePoolCents * 35) / 100);
+    const tier3Cents = Math.max(0, item.basePoolCents - tier5Cents - tier4Cents);
+
+    const tier5WinnerIds = specWinners.filter((row) => row.tier === 5).map((row) => byEmail.get(row.email)).filter(Boolean);
+    const tier4WinnerIds = specWinners.filter((row) => row.tier === 4).map((row) => byEmail.get(row.email)).filter(Boolean);
+    const tier3WinnerIds = specWinners.filter((row) => row.tier === 3).map((row) => byEmail.get(row.email)).filter(Boolean);
+
+    const tier5Each = tier5WinnerIds.length > 0 ? Math.floor((tier5Cents + rolloverInCents) / tier5WinnerIds.length) : 0;
+    const tier4Each = tier4WinnerIds.length > 0 ? Math.floor(tier4Cents / tier4WinnerIds.length) : 0;
+    const tier3Each = tier3WinnerIds.length > 0 ? Math.floor(tier3Cents / tier3WinnerIds.length) : 0;
+    const rolloverOutCents = tier5WinnerIds.length > 0 ? 0 : tier5Cents + rolloverInCents;
+
+    await Promise.all([
+      ...tier5WinnerIds.map((userId) => db.from("draw_entries").update({ matched_count: 5 }).eq("draw_id", drawId).eq("user_id", userId)),
+      ...tier4WinnerIds.map((userId) => db.from("draw_entries").update({ matched_count: 4 }).eq("draw_id", drawId).eq("user_id", userId)),
+      ...tier3WinnerIds.map((userId) => db.from("draw_entries").update({ matched_count: 3 }).eq("draw_id", drawId).eq("user_id", userId)),
+    ]);
+
+    const publishedAtIso = isoDaysFromNow(-item.publishedDaysAgo);
+
+    specWinners.forEach((winner) => {
+      const userId = byEmail.get(winner.email);
+
+      if (!userId) {
+        return;
+      }
+
+      const prizeCents = winner.tier === 5
+        ? tier5Each
+        : winner.tier === 4
+          ? tier4Each
+          : tier3Each;
+
+      const pending = winner.verification === "pending";
+      winnersRows.push({
+        draw_id: drawId,
+        user_id: userId,
+        match_tier: winner.tier,
+        prize_cents: prizeCents,
+        payout_status: winner.payout,
+        verification_status: winner.verification,
+        proof_url: pending ? "https://images.unsplash.com/photo-1556740758-90de374c12ad" : "https://images.unsplash.com/photo-1450101499163-c8848c66ca85",
+        rejection_reason: null,
+        reviewed_by: pending ? null : (adminUser?.id || null),
+        reviewed_at: pending ? null : isoDaysFromNow(-(item.publishedDaysAgo - 2)),
+        paid_at: winner.payout === "paid" ? isoDaysFromNow(-(item.publishedDaysAgo - 3)) : null,
+        created_at: publishedAtIso,
+      });
+    });
+
+    prizePools.push({
+      draw_id: drawId,
+      active_subscriber_count: 4,
+      subscription_pool_cents: item.basePoolCents,
+      rollover_in_cents: rolloverInCents,
+      tier_5_cents: tier5Cents,
+      tier_4_cents: tier4Cents,
+      tier_3_cents: tier3Cents,
+      rollover_out_cents: rolloverOutCents,
+    });
+
+    rolloverInCents = rolloverOutCents;
+  }
 
   const { error: winnersError } = await db.from("winners").insert(winnersRows);
   if (winnersError) {
     throw new Error(winnersError.message);
   }
-
-  const prizePools = [
-    {
-      draw_id: drawTwoMonthsAgo,
-      active_subscriber_count: 4,
-      subscription_pool_cents: 240000,
-      rollover_in_cents: 0,
-      tier_5_cents: 96000,
-      tier_4_cents: 84000,
-      tier_3_cents: 60000,
-      rollover_out_cents: 150000,
-    },
-    {
-      draw_id: drawLastMonth,
-      active_subscriber_count: 4,
-      subscription_pool_cents: 300000,
-      rollover_in_cents: 150000,
-      tier_5_cents: 120000,
-      tier_4_cents: 105000,
-      tier_3_cents: 75000,
-      rollover_out_cents: 0,
-    },
-  ].filter((row) => row.draw_id);
 
   const { error: poolError } = await db.from("prize_pools").insert(prizePools);
   if (poolError) {
@@ -591,14 +683,32 @@ async function seedDonations(usersWithIds, charityMap) {
     await db.from("independent_donations").delete().in("id", existing.data.map((item) => item.id));
   }
 
-  const rows = subscriberIds.slice(0, 5).map((userId, idx) => ({
-    user_id: userId,
-    charity_id: charityIds[idx % charityIds.length],
-    amount_cents: 15000 + (idx * 5000),
-    currency: "inr",
-    note: `Demo seed donation:${idx + 1}`,
-    donated_at: isoDaysFromNow(-((idx + 1) * 9)),
-  }));
+  const rows = [];
+  let donationIndex = 1;
+
+  for (let monthOffset = -6; monthOffset <= 0; monthOffset += 1) {
+    const monthDate = new Date();
+    monthDate.setUTCDate(12);
+    monthDate.setUTCHours(11, 30, 0, 0);
+    monthDate.setUTCMonth(monthDate.getUTCMonth() + monthOffset);
+
+    subscriberIds.slice(0, 6).forEach((userId, idx) => {
+      const donatedAt = new Date(monthDate);
+      donatedAt.setUTCDate(8 + ((idx * 3) % 18));
+      donatedAt.setUTCHours(10 + (idx % 6), 15, 0, 0);
+
+      rows.push({
+        user_id: userId,
+        charity_id: charityIds[(idx + Math.abs(monthOffset)) % charityIds.length],
+        amount_cents: 12000 + (monthOffset + 7) * 2500 + (idx * 1800),
+        currency: "inr",
+        note: `Demo seed donation:${donationIndex}`,
+        donated_at: donatedAt.toISOString(),
+      });
+
+      donationIndex += 1;
+    });
+  }
 
   const { error } = await db.from("independent_donations").insert(rows);
   if (error) {

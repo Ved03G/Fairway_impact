@@ -125,6 +125,10 @@ async function attachProofAccessUrls(winners) {
         return { ...winner, proof_access_url: raw };
       }
 
+      if (/^https?:\/\//i.test(raw)) {
+        return { ...winner, proof_access_url: raw };
+      }
+
       if (!admin) {
         return { ...winner, proof_access_url: null };
       }

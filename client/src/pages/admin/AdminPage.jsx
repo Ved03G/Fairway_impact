@@ -70,6 +70,7 @@ export default function AdminPage() {
   const [charities, setCharities] = useState([]);
   const [charityContributionStats, setCharityContributionStats] = useState(null);
   const [payoutQueue, setPayoutQueue] = useState([]);
+  const [allWinners, setAllWinners] = useState([]);
   const [alerts, setAlerts] = useState({
     pendingVerificationCount: 0,
     pendingPayoutCount: 0,
@@ -111,12 +112,12 @@ export default function AdminPage() {
     });
   }
 
-  async function loadOverview() {
+  async function loadOverview(monthValue) {
     if (!session?.access_token) {
       return;
     }
 
-    const query = month ? `?month=${monthIso(month)}` : "";
+    const query = monthValue ? `?month=${monthIso(monthValue)}` : "";
     const payload = await apiGet(`/api/draws/admin/overview${query}`, session.access_token);
     setOverview(payload || null);
   }
@@ -131,30 +132,39 @@ export default function AdminPage() {
     return payload;
   }
 
-  async function loadValidation() {
+  async function loadValidation(monthValue) {
     if (!session?.access_token) {
       return;
     }
 
-    const query = month ? `?month=${monthIso(month)}` : "";
+    const query = monthValue ? `?month=${monthIso(monthValue)}` : "";
     const payload = await apiGet(`/api/draws/admin/month-validation${query}`, session.access_token);
     setValidation(payload || null);
   }
 
-  async function loadMonthlyReport() {
+  async function loadMonthlyReport(monthValue) {
     if (!session?.access_token) {
       return;
     }
 
-    const query = month ? `?month=${monthIso(month)}` : "";
+    const query = monthValue ? `?month=${monthIso(monthValue)}` : "";
     const payload = await apiGet(`/api/admin/reports/monthly${query}`, session.access_token);
     setMonthlyReport(payload || null);
 
-    const previous = previousMonth(month || new Date().toISOString().slice(0, 7));
+    const previous = previousMonth(monthValue || new Date().toISOString().slice(0, 7));
     if (previous) {
       const previousPayload = await apiGet(`/api/admin/reports/monthly?month=${monthIso(previous)}`, session.access_token);
       setPreviousReport(previousPayload || null);
     }
+  }
+
+  async function loadAllWinners() {
+    if (!session?.access_token) {
+      return;
+    }
+
+    const payload = await apiGet("/api/admin/payouts", session.access_token);
+    setAllWinners(payload.items || []);
   }
 
   async function loadSubscribers() {
@@ -269,14 +279,17 @@ export default function AdminPage() {
 
     try {
       const drawMonthPayload = await loadDrawMonths();
-      if (!month && drawMonthPayload?.defaultMonth) {
-        setMonth(monthInputValue(drawMonthPayload.defaultMonth));
+      const resolvedMonth = month || monthInputValue(drawMonthPayload?.defaultMonth);
+
+      if (!month && resolvedMonth) {
+        setMonth(resolvedMonth);
       }
 
       await Promise.all([
-        loadOverview(),
-        loadValidation(),
-        loadMonthlyReport(),
+        loadOverview(resolvedMonth),
+        loadValidation(resolvedMonth),
+        loadMonthlyReport(resolvedMonth),
+        loadAllWinners(),
         loadPlatformUserCount(),
         loadSubscribers(),
         loadCharities(),
@@ -637,6 +650,7 @@ export default function AdminPage() {
   }, [monthlyReport, previousReport, platformUserCount, validation]);
 
   const winners = overview?.winners || [];
+  const winnersList = allWinners.length > 0 ? allWinners : winners;
 
   return (
     <AdminShell
@@ -709,7 +723,7 @@ export default function AdminPage() {
       {activeTab === "winners" ? (
         <WinnersSection
           busy={busy}
-          winners={winners}
+          winners={winnersList}
           payoutQueue={payoutQueue}
           onMarkPaid={markPaid}
           onReviewWinner={reviewWinner}

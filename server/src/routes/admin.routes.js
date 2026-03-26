@@ -669,7 +669,25 @@ adminRouter.get("/reports/monthly", requireAuth, requireAdmin, async (req, res) 
     return res.status(500).json({ error: "Supabase is not configured" });
   }
 
-  const month = firstOfMonthFromInput(req.query.month || new Date());
+  let month = null;
+
+  if (req.query.month) {
+    month = firstOfMonthFromInput(req.query.month);
+  } else {
+    const { data: latestPublished, error: latestPublishedError } = await db
+      .from("draws")
+      .select("draw_month")
+      .eq("status", "published")
+      .order("draw_month", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (latestPublishedError) {
+      return res.status(500).json({ error: latestPublishedError.message });
+    }
+
+    month = latestPublished?.draw_month || firstOfMonthFromInput(new Date());
+  }
 
   if (!month) {
     return res.status(400).json({ error: "month must be valid" });
@@ -871,7 +889,7 @@ adminRouter.get("/activity", requireAuth, requireAdmin, async (req, res) => {
     db
       .from("winners")
       .select("id,match_tier,prize_cents,created_at,draw_id,profiles!winners_user_id_fkey(full_name),draws(draw_month,published_at)")
-      .order("draw_id", { ascending: false })
+      .order("created_at", { ascending: false })
       .limit(limitValue),
     db
       .from("profiles")
