@@ -191,7 +191,7 @@ export default function DrawsPage() {
       const month = toMonthLabel(date);
       const drawNumber = 100 + index + 1;
       const generated = winningsByDrawId.get(String(entry.draw_id || "")) || 0;
-      const numbers = latestPublicDraw?.drawn_numbers || [8, 14, 22, 31, 45];
+      const numbers = Array.isArray(latestPublicDraw?.drawn_numbers) ? latestPublicDraw.drawn_numbers : [];
 
       return {
         id: `${entry.draw_id || "d"}-${index}`,
@@ -207,24 +207,7 @@ export default function DrawsPage() {
       return rows;
     }
 
-    return [
-      {
-        id: "fallback-1",
-        month: "OCT",
-        day: "24",
-        drawNumber: 104,
-        generated: 4280000,
-        numbers: [8, 14, 22, 31, 45],
-      },
-      {
-        id: "fallback-2",
-        month: "SEP",
-        day: "12",
-        drawNumber: 103,
-        generated: 3815000,
-        numbers: [3, 19, 27, 33, 49],
-      },
-    ];
+    return [];
   }, [drawSummary, latestPublicDraw, winningsByDrawId]);
 
   const filteredArchiveRows = useMemo(() => {
@@ -256,13 +239,7 @@ export default function DrawsPage() {
       return rows.slice(0, 8);
     }
 
-    return [
-      { id: "w-1", name: "Marcus Chen", location: "California, USA", tier: 5 },
-      { id: "w-2", name: "Sarah Jenkins", location: "London, UK", tier: 4 },
-      { id: "w-3", name: "David Vance", location: "Sydney, AU", tier: 4 },
-      { id: "w-4", name: "Elena Rossi", location: "Milan, IT", tier: 3 },
-      { id: "w-5", name: "Tom Abernathy", location: "Texas, USA", tier: 3 },
-    ];
+    return [];
   }, [latestPublicWinners]);
 
   const uploadableWins = useMemo(
@@ -555,31 +532,37 @@ export default function DrawsPage() {
             </div>
 
             <div className="space-y-4">
-              {filteredArchiveRows.map((row) => (
-                <div key={row.id} className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-surface-container-lowest p-5 transition-shadow duration-300 hover:shadow-lg">
-                  <div className="flex items-center gap-5">
-                    <div className="flex h-16 w-16 flex-col items-center justify-center rounded-xl bg-surface-container-low">
-                      <span className="font-headline text-lg font-bold leading-none">{row.day}</span>
-                      <span className="font-label text-[10px] font-bold uppercase text-on-surface-variant">{row.month}</span>
-                    </div>
-                    <div>
-                      <span className="font-label text-[10px] font-bold uppercase tracking-widest text-primary">Draw #{row.drawNumber}</span>
-                      <div className="mt-1 flex gap-2">
-                        {row.numbers.slice(0, 5).map((number, idx) => (
-                          <span key={`${row.id}-${idx}`} className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-headline font-bold text-white">
-                            {String(number).padStart(2, "0")}
-                          </span>
-                        ))}
+              {filteredArchiveRows.length === 0 ? (
+                <div className="rounded-2xl bg-surface-container-lowest p-5 text-sm text-on-surface-variant">
+                  No archived draw entries yet.
+                </div>
+              ) : (
+                filteredArchiveRows.map((row) => (
+                  <div key={row.id} className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-surface-container-lowest p-5 transition-shadow duration-300 hover:shadow-lg">
+                    <div className="flex items-center gap-5">
+                      <div className="flex h-16 w-16 flex-col items-center justify-center rounded-xl bg-surface-container-low">
+                        <span className="font-headline text-lg font-bold leading-none">{row.day}</span>
+                        <span className="font-label text-[10px] font-bold uppercase text-on-surface-variant">{row.month}</span>
+                      </div>
+                      <div>
+                        <span className="font-label text-[10px] font-bold uppercase tracking-widest text-primary">Draw #{row.drawNumber}</span>
+                        <div className="mt-1 flex gap-2">
+                          {row.numbers.slice(0, 5).map((number, idx) => (
+                            <span key={`${row.id}-${idx}`} className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-headline font-bold text-white">
+                              {String(number).padStart(2, "0")}
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     </div>
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-on-surface-variant">Impact Generated</span>
+                      <span className="font-headline text-xl font-bold text-tertiary">{formatMoney(row.generated)}</span>
+                    </div>
+                    <span className="material-symbols-outlined text-[rgba(115,118,136,0.85)]">description</span>
                   </div>
-                  <div className="text-right">
-                    <span className="block text-[10px] font-bold uppercase text-on-surface-variant">Impact Generated</span>
-                    <span className="font-headline text-xl font-bold text-tertiary">{formatMoney(row.generated)}</span>
-                  </div>
-                  <span className="material-symbols-outlined text-[rgba(115,118,136,0.85)]">description</span>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </article>
         </section>
@@ -600,23 +583,29 @@ export default function DrawsPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6 lg:grid-cols-5">
-            {winnersWall.map((winner, index) => (
-              <article key={winner.id} className="group relative aspect-4/5 overflow-hidden rounded-3xl shadow-lg transition-transform duration-500 hover:scale-[1.015]">
-                <img
-                  alt={winner.name}
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
-                  src={winnerImage(index)}
-                />
-                <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent" />
-                <div className="absolute bottom-0 left-0 p-5 text-white">
-                  <span className="font-label text-[10px] font-bold uppercase tracking-widest text-primary-fixed">
-                    {winner.tier >= 5 ? "Major Winner" : `Tier 0${winner.tier} Winner`}
-                  </span>
-                  <h4 className="font-headline text-lg font-bold">{winner.name}</h4>
-                  <p className="text-[10px] text-white/80">{winner.location}</p>
-                </div>
-              </article>
-            ))}
+            {winnersWall.length === 0 ? (
+              <div className="col-span-full rounded-2xl bg-surface-container-lowest p-5 text-sm text-on-surface-variant">
+                No published winners yet.
+              </div>
+            ) : (
+              winnersWall.map((winner, index) => (
+                <article key={winner.id} className="group relative aspect-4/5 overflow-hidden rounded-3xl shadow-lg transition-transform duration-500 hover:scale-[1.015]">
+                  <img
+                    alt={winner.name}
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
+                    src={winnerImage(index)}
+                  />
+                  <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent" />
+                  <div className="absolute bottom-0 left-0 p-5 text-white">
+                    <span className="font-label text-[10px] font-bold uppercase tracking-widest text-primary-fixed">
+                      {winner.tier >= 5 ? "Major Winner" : `Tier 0${winner.tier} Winner`}
+                    </span>
+                    <h4 className="font-headline text-lg font-bold">{winner.name}</h4>
+                    <p className="text-[10px] text-white/80">{winner.location}</p>
+                  </div>
+                </article>
+              ))
+            )}
           </div>
         </section>
 

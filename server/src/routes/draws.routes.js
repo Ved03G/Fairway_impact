@@ -125,6 +125,10 @@ async function attachProofAccessUrls(winners) {
         return { ...winner, proof_access_url: raw };
       }
 
+      if (/^https?:\/\//i.test(raw)) {
+        return { ...winner, proof_access_url: raw };
+      }
+
       if (!admin) {
         return { ...winner, proof_access_url: null };
       }
@@ -314,6 +318,57 @@ drawsRouter.get("/admin/overview", requireAuth, requireAdmin, async (req, res) =
   const verificationStatus = String(req.query.verificationStatus || "").toLowerCase();
   const search = String(req.query.search || "").trim().toLowerCase();
 
+  // Default to latest published draw so admin views (especially winners) do not land on an empty draft month.
+  if (!month) {
+    const { data: latestPublished, error: publishedError } = await db
+      .from("draws")
+      .select("id,draw_month,draw_mode,status,drawn_numbers,published_at,simulated_at,jackpot_rollover_cents")
+      .eq("status", "published")
+      .order("draw_month", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (publishedError) {
+      return res.status(500).json({ error: publishedError.message });
+    }
+
+    if (latestPublished?.id) {
+      const [{ data: prizePool }, { data: winners }] = await Promise.all([
+        db
+          .from("prize_pools")
+          .select("*")
+          .eq("draw_id", latestPublished.id)
+          .maybeSingle(),
+        db
+          .from("winners")
+          .select("id,user_id,match_tier,prize_cents,payout_status,verification_status,rejection_reason,proof_url,profiles!winners_user_id_fkey(full_name)")
+          .eq("draw_id", latestPublished.id)
+          .order("match_tier", { ascending: false }),
+      ]);
+
+      let filteredWinners = winners || [];
+
+      if (["pending", "paid"].includes(payoutStatus)) {
+        filteredWinners = filteredWinners.filter((item) => item.payout_status === payoutStatus);
+      }
+
+      if (["pending", "approved", "rejected"].includes(verificationStatus)) {
+        filteredWinners = filteredWinners.filter((item) => item.verification_status === verificationStatus);
+      }
+
+      if (search) {
+        filteredWinners = filteredWinners.filter((item) => {
+          const fullName = String(item.profiles?.full_name || "").toLowerCase();
+          const userId = String(item.user_id || "").toLowerCase();
+          return fullName.includes(search) || userId.includes(search);
+        });
+      }
+
+      const winnersWithUrls = await attachProofAccessUrls(filteredWinners);
+      return res.status(200).json({ draw: latestPublished, prizePool: prizePool || null, winners: winnersWithUrls });
+    }
+  }
+
   let drawQuery = db
     .from("draws")
     .select("id,draw_month,draw_mode,status,drawn_numbers,published_at,simulated_at,jackpot_rollover_cents")
@@ -372,6 +427,57 @@ drawsRouter.get("/admin/overview", requireAuth, requireAdmin, async (req, res) =
   const winnersWithUrls = await attachProofAccessUrls(filteredWinners);
 
   return res.status(200).json({ draw, prizePool: prizePool || null, winners: winnersWithUrls });
+});
+
+drawsRouter.get("/admin/months", requireAuth, requireAdmin, async (_req, res) => {
+  const db = getDbClient();
+
+  if (!db) {
+    return res.status(500).json({ error: "Supabase is not configured" });
+  }
+
+  const { data: draws, error: drawsError } = await db
+    .from("draws")
+    .select("id,draw_month,status,draw_mode,published_at")
+    .order("draw_month", { ascending: false })
+    .limit(36);
+
+  if (drawsError) {
+    return res.status(500).json({ error: drawsError.message });
+  }
+
+  const drawIds = (draws || []).map((item) => item.id);
+
+  let winnerCountsByDraw = new Map();
+  if (drawIds.length > 0) {
+    const { data: winnerRows, error: winnersError } = await db
+      .from("winners")
+      .select("draw_id,id")
+      .in("draw_id", drawIds);
+
+    if (winnersError) {
+      return res.status(500).json({ error: winnersError.message });
+    }
+
+    winnerCountsByDraw = (winnerRows || []).reduce((map, row) => {
+      map.set(row.draw_id, (map.get(row.draw_id) || 0) + 1);
+      return map;
+    }, new Map());
+  }
+
+  const items = (draws || []).map((item) => ({
+    ...item,
+    winner_count: winnerCountsByDraw.get(item.id) || 0,
+  }));
+
+  const latestPublishedWithWinners = items.find((item) => item.status === "published" && Number(item.winner_count || 0) > 0) || null;
+  const latestPublished = items.find((item) => item.status === "published") || null;
+  const defaultMonth = latestPublishedWithWinners?.draw_month || latestPublished?.draw_month || items[0]?.draw_month || null;
+
+  return res.status(200).json({
+    items,
+    defaultMonth,
+  });
 });
 
 drawsRouter.get("/admin/month-validation", requireAuth, requireAdmin, async (req, res) => {
@@ -644,6 +750,10 @@ drawsRouter.patch("/winners/:winnerId/review", requireAuth, requireAdmin, async 
 
   if (existingWinner.payout_status === "paid") {
     return res.status(409).json({ error: "Cannot review winner after payout is marked paid" });
+  }
+
+  if (existingWinner.verification_status !== "pending") {
+    return res.status(409).json({ error: "Only pending winners can be reviewed" });
   }
 
   if (existingWinner.verification_status === status) {

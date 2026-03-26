@@ -60,6 +60,7 @@ $$;
 create table if not exists public.subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
+  source text not null default 'stripe' check (source in ('stripe', 'seed')),
   stripe_customer_id text unique,
   stripe_subscription_id text unique,
   plan_type text not null check (plan_type in ('monthly', 'yearly')),

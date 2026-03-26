@@ -26,6 +26,20 @@ function statusLabel(value) {
   return "Inactive";
 }
 
+function normalizeSubscriptionSource(subscription) {
+  const raw = String(subscription?.source || "").toLowerCase();
+
+  if (raw === "seed" || raw === "stripe") {
+    return raw;
+  }
+
+  if (subscription?.stripe_subscription_id || subscription?.stripe_customer_id) {
+    return "stripe";
+  }
+
+  return "seed";
+}
+
 export default function ProfilePage() {
   const { session, isAdmin } = useAuth();
   const navigate = useNavigate();
@@ -182,6 +196,30 @@ export default function ProfilePage() {
       window.location.href = payload.url;
     } catch (err) {
       setError(err.message || "Failed to open billing portal");
+      setBusy(false);
+    }
+  }
+
+  async function startStripeCheckout(planType) {
+    if (!session?.access_token) {
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+
+    try {
+      const payload = await apiPost("/api/stripe/checkout-session", session.access_token, {
+        planType,
+      });
+
+      if (!payload.checkoutUrl) {
+        throw new Error("Checkout URL missing");
+      }
+
+      window.location.href = payload.checkoutUrl;
+    } catch (err) {
+      setError(err.message || "Failed to start checkout");
       setBusy(false);
     }
   }
@@ -362,6 +400,9 @@ export default function ProfilePage() {
     );
   }
 
+  const subscriptionSource = normalizeSubscriptionSource(subscription);
+  const isDemoSubscription = subscriptionSource === "seed";
+
   return (
     <>
       <UserTopNav />
@@ -426,23 +467,50 @@ export default function ProfilePage() {
 
         <section className="panel-polish elevate-soft mt-8 rounded-2xl p-6">
           <h2 className="font-headline text-2xl font-bold">Subscription Settings</h2>
-          <p className="mt-2 text-sm text-on-surface-variant">Plan: {subscription?.plan_type || "none"}</p>
+          <p className="mt-2 text-sm text-on-surface-variant">
+            Plan: {subscription?.plan_type || "none"}
+            {isDemoSubscription && subscription ? " (Demo)" : ""}
+          </p>
           <p className="mt-1 text-sm text-on-surface-variant">Status: {statusLabel(subscription?.status)}</p>
+          <p className="mt-1 text-sm text-on-surface-variant">Billing Source: {isDemoSubscription ? "Demo Seed" : "Stripe"}</p>
           <p className="mt-1 text-sm text-on-surface-variant">
             Next Billing: {subscription?.current_period_end ? new Date(subscription.current_period_end).toLocaleDateString() : "N/A"}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" onClick={openBillingPortal} disabled={busy || !subscription?.stripe_customer_id} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50">
-              Manage Subscription
-            </button>
-            {subscription?.cancel_at_period_end ? (
-              <button type="button" onClick={() => updateCancellation("resume")} disabled={busy} className="rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white disabled:opacity-50">
-                Resume Renewal
-              </button>
+            {isDemoSubscription ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => updateCancellation("cancel")}
+                  disabled={busy || !subscription}
+                  className="rounded-xl bg-error px-5 py-3 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  Cancel Subscription (Demo)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startStripeCheckout(subscription?.plan_type === "yearly" ? "yearly" : "monthly")}
+                  disabled={busy}
+                  className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  Upgrade to Real Subscription
+                </button>
+              </>
             ) : (
-              <button type="button" onClick={() => updateCancellation("cancel")} disabled={busy || !subscription?.stripe_subscription_id} className="rounded-xl bg-error px-5 py-3 text-sm font-bold text-white disabled:opacity-50">
-                Cancel Subscription
-              </button>
+              <>
+                <button type="button" onClick={openBillingPortal} disabled={busy || !subscription?.stripe_customer_id} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white disabled:opacity-50">
+                  Manage Subscription
+                </button>
+                {subscription?.cancel_at_period_end ? (
+                  <button type="button" onClick={() => updateCancellation("resume")} disabled={busy} className="rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white disabled:opacity-50">
+                    Resume Renewal
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => updateCancellation("cancel")} disabled={busy || !subscription?.stripe_subscription_id} className="rounded-xl bg-error px-5 py-3 text-sm font-bold text-white disabled:opacity-50">
+                    Cancel Subscription
+                  </button>
+                )}
+              </>
             )}
           </div>
         </section>

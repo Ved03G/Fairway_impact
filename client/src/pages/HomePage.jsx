@@ -14,6 +14,7 @@ export default function HomePage() {
   const [selectedPrizeTier, setSelectedPrizeTier] = useState(4);
   const [latestPublicDraw, setLatestPublicDraw] = useState(null);
   const [latestPublicPrizePool, setLatestPublicPrizePool] = useState(null);
+  const [latestPublicWinners, setLatestPublicWinners] = useState([]);
   const [planPricing, setPlanPricing] = useState({
     monthly: null,
     yearly: null,
@@ -30,12 +31,34 @@ export default function HomePage() {
       .then((payload) => {
         setLatestPublicDraw(payload.draw || null);
         setLatestPublicPrizePool(payload.prizePool || null);
+        setLatestPublicWinners(payload.winners || []);
       })
       .catch(() => {
         setLatestPublicDraw(null);
         setLatestPublicPrizePool(null);
+        setLatestPublicWinners([]);
       });
   }, []);
+
+  const socialProof = useMemo(() => {
+    const winners = (latestPublicWinners || []).slice(0, 2).map((winner, index) => ({
+      name: winner?.profiles?.full_name || `Member ${index + 1}`,
+      role: winner?.match_tier ? `Tier ${winner.match_tier} Winner` : "Verified Member",
+    }));
+
+    if (winners.length === 2) {
+      return winners;
+    }
+
+    if (winners.length === 1) {
+      return [winners[0], { name: "Community Partner", role: "Verified Partner" }];
+    }
+
+    return [
+      { name: "Verified Member", role: "Community Member" },
+      { name: "Verified Partner", role: "Charity Partner" },
+    ];
+  }, [latestPublicWinners]);
 
   useEffect(() => {
     apiGet("/api/stripe/config")
@@ -522,8 +545,8 @@ export default function HomePage() {
                     />
                   </div>
                   <div>
-                    <p className="font-headline font-bold">Marcus Chen</p>
-                    <p className="text-sm text-on-surface-variant">Member since 2023</p>
+                    <p className="font-headline font-bold">{socialProof[0].name}</p>
+                    <p className="text-sm text-on-surface-variant">{socialProof[0].role}</p>
                   </div>
                 </div>
               </div>
@@ -542,8 +565,8 @@ export default function HomePage() {
                     />
                   </div>
                   <div>
-                    <p className="font-headline font-bold">Sarah Williams</p>
-                    <p className="text-sm text-on-surface-variant">Charity Partner Director</p>
+                    <p className="font-headline font-bold">{socialProof[1].name}</p>
+                    <p className="text-sm text-on-surface-variant">{socialProof[1].role}</p>
                   </div>
                 </div>
               </div>

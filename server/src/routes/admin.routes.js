@@ -8,6 +8,8 @@ import { syncSubscriptionFromStripe } from "../services/subscriptionSync.js";
 import { validateScorePayload } from "../utils/scoreValidation.js";
 
 const adminRouter = Router();
+const PROOF_BUCKET = "winner-proofs";
+const SIGNED_URL_TTL_SECONDS = 60 * 60;
 
 function getDbClient() {
   return getSupabaseAdminClient() || getSupabaseClient();
@@ -36,6 +38,63 @@ function toSlug(value) {
     .replace(/[^a-z0-9\s-]/g, "")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-");
+}
+
+function isLegacyPublicProofUrl(url) {
+  if (!url || !env.supabaseUrl) {
+    return false;
+  }
+
+  try {
+    const parsed = new URL(url);
+    const expectedHost = new URL(env.supabaseUrl).host;
+
+    return (
+      parsed.host === expectedHost
+      && parsed.pathname.startsWith("/storage/v1/object/public/winner-proofs/")
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function attachProofAccessUrls(winners) {
+  if (!Array.isArray(winners) || winners.length === 0) {
+    return [];
+  }
+
+  const admin = getSupabaseAdminClient();
+
+  const signed = await Promise.all(
+    winners.map(async (winner) => {
+      const raw = String(winner.proof_url || "").trim();
+
+      if (!raw) {
+        return { ...winner, proof_access_url: null };
+      }
+
+      if (isLegacyPublicProofUrl(raw) || /^https?:\/\//i.test(raw)) {
+        return { ...winner, proof_access_url: raw };
+      }
+
+      if (!admin) {
+        return { ...winner, proof_access_url: null };
+      }
+
+      const { data, error } = await admin.storage.from(PROOF_BUCKET).createSignedUrl(raw, SIGNED_URL_TTL_SECONDS);
+
+      if (error) {
+        return { ...winner, proof_access_url: null };
+      }
+
+      return {
+        ...winner,
+        proof_access_url: data?.signedUrl || null,
+      };
+    }),
+  );
+
+  return signed;
 }
 
 async function getUserSubscription(db, userId) {
@@ -630,12 +689,42 @@ adminRouter.get("/payouts", requireAuth, requireAdmin, async (req, res) => {
   const payoutStatus = String(req.query.payoutStatus || "").trim().toLowerCase();
   const verificationStatus = String(req.query.verificationStatus || "").trim().toLowerCase();
   const search = String(req.query.search || "").trim().toLowerCase();
+  const month = req.query.month ? firstOfMonthFromInput(req.query.month) : null;
 
-  const { data, error } = await db
+  if (req.query.month && !month) {
+    return res.status(400).json({ error: "month must be valid" });
+  }
+
+  let drawIdForMonth = null;
+  if (month) {
+    const { data: drawForMonth, error: drawError } = await db
+      .from("draws")
+      .select("id")
+      .eq("draw_month", month)
+      .maybeSingle();
+
+    if (drawError) {
+      return res.status(500).json({ error: drawError.message });
+    }
+
+    if (!drawForMonth?.id) {
+      return res.status(200).json({ count: 0, items: [] });
+    }
+
+    drawIdForMonth = drawForMonth.id;
+  }
+
+  let winnersQuery = db
     .from("winners")
-    .select("id,user_id,draw_id,match_tier,prize_cents,payout_status,verification_status,created_at,proof_url,profiles!winners_user_id_fkey(full_name),draws(draw_month)")
+    .select("id,user_id,draw_id,match_tier,prize_cents,payout_status,verification_status,rejection_reason,reviewed_at,created_at,proof_url,profiles!winners_user_id_fkey(full_name),draws(draw_month)")
     .order("created_at", { ascending: false })
     .limit(500);
+
+  if (drawIdForMonth) {
+    winnersQuery = winnersQuery.eq("draw_id", drawIdForMonth);
+  }
+
+  const { data, error } = await winnersQuery;
 
   if (error) {
     return res.status(500).json({ error: error.message });
@@ -659,6 +748,8 @@ adminRouter.get("/payouts", requireAuth, requireAdmin, async (req, res) => {
     });
   }
 
+  items = await attachProofAccessUrls(items);
+
   return res.status(200).json({ count: items.length, items });
 });
 
@@ -669,20 +760,69 @@ adminRouter.get("/reports/monthly", requireAuth, requireAdmin, async (req, res) 
     return res.status(500).json({ error: "Supabase is not configured" });
   }
 
-  const month = firstOfMonthFromInput(req.query.month || new Date());
+  const requestedMonth = req.query.month ? firstOfMonthFromInput(req.query.month) : null;
+  let month = null;
+
+  if (requestedMonth) {
+    month = requestedMonth;
+  } else {
+    const { data: latestPublished, error: latestPublishedError } = await db
+      .from("draws")
+      .select("draw_month")
+      .eq("status", "published")
+      .order("draw_month", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (latestPublishedError) {
+      return res.status(500).json({ error: latestPublishedError.message });
+    }
+
+    month = latestPublished?.draw_month || firstOfMonthFromInput(new Date());
+  }
 
   if (!month) {
     return res.status(400).json({ error: "month must be valid" });
   }
 
+  let { data: draw, error: drawError } = await db
+    .from("draws")
+    .select("id,draw_month,status,draw_mode,jackpot_rollover_cents")
+    .eq("draw_month", month)
+    .maybeSingle();
+
+  if (drawError) {
+    return res.status(500).json({ error: drawError.message });
+  }
+
+  // If a month was provided but has no draw, resolve reports to the latest published draw month
+  // so admin analytics always surfaces meaningful DB-backed data.
+  if (!draw) {
+    const { data: latestPublished, error: latestPublishedError } = await db
+      .from("draws")
+      .select("id,draw_month,status,draw_mode,jackpot_rollover_cents")
+      .eq("status", "published")
+      .order("draw_month", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (latestPublishedError) {
+      return res.status(500).json({ error: latestPublishedError.message });
+    }
+
+    if (latestPublished?.draw_month) {
+      draw = latestPublished;
+      month = latestPublished.draw_month;
+    }
+  }
+
   const nextMonth = nextMonthIso(month);
 
-  const [{ data: draw }, { data: subscribers }, { data: donations, error: donationError }] = await Promise.all([
-    db.from("draws").select("id,draw_month,status,draw_mode,jackpot_rollover_cents").eq("draw_month", month).maybeSingle(),
+  const [{ data: subscribers }, { data: donations, error: donationError }] = await Promise.all([
     db
       .from("subscriptions")
       .select("user_id,status,updated_at")
-      .in("status", ["active", "trialing"]) 
+      .in("status", ["active", "trialing"])
       .order("updated_at", { ascending: false }),
     db
       .from("independent_donations")
@@ -738,6 +878,8 @@ adminRouter.get("/reports/monthly", requireAuth, requireAdmin, async (req, res) 
   const charityTotals = [...donationByCharity.values()].sort((a, b) => b.amountCents - a.amountCents);
 
   return res.status(200).json({
+    requestedMonth: requestedMonth || null,
+    resolvedMonth: month,
     month,
     summary: {
       activeSubscribers,
@@ -870,7 +1012,7 @@ adminRouter.get("/activity", requireAuth, requireAdmin, async (req, res) => {
   ] = await Promise.all([
     db
       .from("winners")
-      .select("id,match_tier,prize_cents,created_at,profiles!winners_user_id_fkey(full_name)")
+      .select("id,match_tier,prize_cents,created_at,draw_id,profiles!winners_user_id_fkey(full_name),draws(draw_month,published_at)")
       .order("created_at", { ascending: false })
       .limit(limitValue),
     db
@@ -898,11 +1040,16 @@ adminRouter.get("/activity", requireAuth, requireAdmin, async (req, res) => {
   const activities = [];
 
   (recentWinners || []).forEach((winner) => {
+    const drawMonthLabel = winner.draws?.draw_month
+      ? new Date(winner.draws.draw_month).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })
+      : "Unknown month";
+    const occurredAt = winner.draws?.published_at || winner.created_at;
+
     activities.push({
       id: `winner-${winner.id}`,
       type: "winner",
-      message: `${winner.profiles?.full_name || "A player"} won ₹${(Number(winner.prize_cents || 0) / 100).toFixed(2)} (${winner.match_tier}-match)`,
-      createdAt: winner.created_at,
+      message: `${winner.profiles?.full_name || "A player"} won ₹${(Number(winner.prize_cents || 0) / 100).toFixed(2)} in ${drawMonthLabel} (${winner.match_tier}-match)`,
+      createdAt: occurredAt,
     });
   });
 

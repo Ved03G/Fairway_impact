@@ -9,10 +9,14 @@ export default function WinnersSection({
   busy,
   winners,
   payoutQueue,
+  availableDrawMonths,
+  monthFilter,
+  onMonthFilterChange,
   onMarkPaid,
   onReviewWinner,
 }) {
   const [filter, setFilter] = useState("all");
+  const drawMonths = Array.isArray(availableDrawMonths) ? availableDrawMonths : [];
   const pendingVerification = (payoutQueue || []).filter((item) => item.verification_status === "pending");
   const filteredWinners = useMemo(() => {
     if (filter === "all") {
@@ -79,26 +83,47 @@ export default function WinnersSection({
       <section className="overflow-hidden rounded-2xl border border-outline-variant/10 bg-surface-container-lowest shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/10 px-6 py-4">
           <p className="text-xs font-extrabold uppercase tracking-[0.15em] text-on-surface-variant">Winner Verification Queue</p>
-          <div className="flex flex-wrap gap-2">
-            {[
-              { key: "all", label: "All" },
-              { key: "pending", label: "Pending" },
-              { key: "approved", label: "Approved" },
-              { key: "paid", label: "Paid" },
-              { key: "rejected", label: "Rejected" },
-            ].map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setFilter(item.key)}
-                className={`rounded-md px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest ${
-                  filter === item.key ? "bg-primary text-white" : "bg-surface-container-low text-on-surface"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-3">
+            <select
+              value={monthFilter}
+              onChange={(event) => onMonthFilterChange(event.target.value)}
+              className="rounded-md bg-surface-container-low px-3 py-2 text-[11px] font-semibold uppercase tracking-widest"
+            >
+              <option value="">All Months</option>
+              {drawMonths.map((item) => {
+                const monthKey = String(item.draw_month || "").slice(0, 7);
+                return (
+                  <option key={item.id} value={monthKey}>
+                    {monthKey || "N/A"} ({item.status})
+                  </option>
+                );
+              })}
+            </select>
+
+            <div className="flex flex-wrap gap-2">
+              {[
+                { key: "all", label: "All" },
+                { key: "pending", label: "Pending" },
+                { key: "approved", label: "Approved" },
+                { key: "paid", label: "Paid" },
+                { key: "rejected", label: "Rejected" },
+              ].map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setFilter(item.key)}
+                  className={`rounded-md px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest ${
+                    filter === item.key ? "bg-primary text-white" : "bg-surface-container-low text-on-surface"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
+        </div>
+        <div className="border-b border-outline-variant/10 bg-surface-container-low px-6 py-3 text-xs text-on-surface-variant">
+          Verification flow: open View Proof, then Approve or Reject (with reason), then Mark Paid only after approval.
         </div>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
@@ -115,10 +140,24 @@ export default function WinnersSection({
             <tbody className="divide-y divide-outline-variant/10">
               {filteredWinners.length === 0 ? (
                 <tr>
-                  <td className="px-6 py-5 text-sm text-on-surface-variant" colSpan={6}>No winners yet for selected month.</td>
+                  <td className="px-6 py-5 text-sm text-on-surface-variant" colSpan={6}>No winners found for current filters.</td>
                 </tr>
               ) : (
-                filteredWinners.map((winner) => (
+                filteredWinners.map((winner) => {
+                    const hasProof = Boolean(winner.proof_url || winner.proof_access_url);
+                    const canReview = (
+                      !busy
+                      && hasProof
+                      && winner.verification_status === "pending"
+                      && winner.payout_status !== "paid"
+                    );
+                    const canMarkPaid = (
+                      !busy
+                      && winner.verification_status === "approved"
+                      && winner.payout_status === "pending"
+                    );
+
+                    return (
                   <tr key={winner.id} className="hover:bg-surface-container-low/40">
                     <td className="px-6 py-5">
                       <p className="font-semibold">{winner.profiles?.full_name || winner.user_id}</p>
@@ -147,19 +186,36 @@ export default function WinnersSection({
                         </p>
                       ) : null}
                       <div className="inline-flex flex-wrap justify-end gap-2">
-                        <button type="button" onClick={() => onReviewWinner(winner.id, "approved")} disabled={busy || !winner.proof_access_url || winner.payout_status === "paid"} className="rounded-lg bg-primary px-3 py-2 text-[10px] font-bold uppercase text-white disabled:opacity-50">
+                        <button
+                          type="button"
+                          onClick={() => onReviewWinner(winner.id, "approved")}
+                          disabled={!canReview}
+                          className="rounded-lg bg-primary px-3 py-2 text-[10px] font-bold uppercase text-white disabled:opacity-50"
+                        >
                           Approve
                         </button>
-                        <button type="button" onClick={() => rejectWithReason(winner.id)} disabled={busy || !winner.proof_access_url || winner.payout_status === "paid"} className="rounded-lg bg-error px-3 py-2 text-[10px] font-bold uppercase text-white disabled:opacity-50">
+                        <button
+                          type="button"
+                          onClick={() => rejectWithReason(winner.id)}
+                          disabled={!canReview}
+                          className="rounded-lg bg-red-600 px-3 py-2 text-[10px] font-bold uppercase text-white disabled:bg-red-200 disabled:text-red-700"
+                        >
                           Reject
                         </button>
-                        <button type="button" onClick={() => onMarkPaid(winner.id)} disabled={busy || winner.payout_status === "paid" || winner.verification_status !== "approved"} className="rounded-lg bg-on-surface px-3 py-2 text-[10px] font-bold uppercase text-white disabled:opacity-50">
+                        <button
+                          type="button"
+                          onClick={() => onMarkPaid(winner.id)}
+                          disabled={!canMarkPaid}
+                          className="rounded-lg bg-on-surface px-3 py-2 text-[10px] font-bold uppercase text-white disabled:opacity-50"
+                        >
                           Mark Paid
                         </button>
                       </div>
                     </td>
                   </tr>
-                ))
+                    );
+                  }
+                )
               )}
             </tbody>
           </table>

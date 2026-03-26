@@ -27,6 +27,20 @@ async function getUserSubscription(db, userId) {
   return data;
 }
 
+function normalizeSource(subscription) {
+  const raw = String(subscription?.source || "").toLowerCase();
+
+  if (raw === "seed" || raw === "stripe") {
+    return raw;
+  }
+
+  if (subscription?.stripe_subscription_id || subscription?.stripe_customer_id) {
+    return "stripe";
+  }
+
+  return "seed";
+}
+
 subscriptionsRouter.get("/me", requireAuth, async (req, res, next) => {
   try {
     const db = getDbClient();
@@ -67,6 +81,16 @@ subscriptionsRouter.post("/portal-session", requireAuth, async (req, res, next) 
 
     const subscription = await getUserSubscription(db, req.user.id);
 
+    if (!subscription) {
+      return res.status(404).json({ error: "No subscription found for current user" });
+    }
+
+    const source = normalizeSource(subscription);
+
+    if (source !== "stripe") {
+      return res.status(400).json({ error: "Demo subscriptions do not have Stripe billing management" });
+    }
+
     if (!subscription?.stripe_customer_id) {
       return res.status(404).json({ error: "No Stripe customer found for current user" });
     }
@@ -92,6 +116,35 @@ subscriptionsRouter.post("/cancel", requireAuth, async (req, res, next) => {
     }
 
     const subscription = await getUserSubscription(db, req.user.id);
+
+    if (!subscription) {
+      return res.status(404).json({ error: "No subscription found for current user" });
+    }
+
+    const source = normalizeSource(subscription);
+
+    if (source === "seed") {
+      const { error: updateError } = await db
+        .from("subscriptions")
+        .update({
+          status: "canceled",
+          cancel_at_period_end: true,
+          canceled_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", subscription?.id)
+        .eq("user_id", req.user.id);
+
+      if (updateError) {
+        return res.status(500).json({ error: updateError.message });
+      }
+
+      return res.status(200).json({
+        message: "Demo subscription canceled",
+        cancelAtPeriodEnd: true,
+        mode: "demo",
+      });
+    }
 
     if (!subscription?.stripe_subscription_id) {
       return res.status(404).json({ error: "No active Stripe subscription found" });
@@ -127,6 +180,18 @@ subscriptionsRouter.post("/resume", requireAuth, async (req, res, next) => {
     }
 
     const subscription = await getUserSubscription(db, req.user.id);
+
+    if (!subscription) {
+      return res.status(404).json({ error: "No subscription found for current user" });
+    }
+
+    const source = normalizeSource(subscription);
+
+    if (source === "seed") {
+      return res.status(400).json({
+        error: "Demo subscriptions cannot be resumed in billing portal. Start checkout to upgrade to Stripe.",
+      });
+    }
 
     if (!subscription?.stripe_subscription_id) {
       return res.status(404).json({ error: "No Stripe subscription found" });
